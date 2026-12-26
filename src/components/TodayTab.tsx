@@ -198,6 +198,9 @@ export function TodayTab({ state, updateState }: Props) {
   const toTarget = latest ? Math.max(latest.weightKg - state.profile.targetWeightKg, 0) : 0;
   const milestone = latest && bmi !== null ? bmiNextMilestone(latest.weightKg, state.profile.heightCm) : null;
 
+  // Current BMI band, used to highlight the matching band chip in the top list
+  const currentBand = bmi !== null ? bmiCategory(bmi) : null;
+
   // Interactive BMI range chart state (draggable weight marker)
   const bmiContainerRef = useRef<HTMLDivElement>(null);
   const bmiDraggingRef = useRef(false);
@@ -1094,7 +1097,7 @@ export function TodayTab({ state, updateState }: Props) {
             </div>
 
             {/* Default BMI band list — tap a band to snap the marker to its mid-weight */}
-            <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+            <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
               {BMI_BANDS.map((band) => {
                 const hM2 = state.profile.heightCm / 100;
                 const loW = toDisplayWeight(band.lo * hM2 * hM2, state.weightUnit);
@@ -1102,7 +1105,7 @@ export function TodayTab({ state, updateState }: Props) {
                 return (
                   <button
                     key={band.label}
-                    className="chip"
+                    className={`chip ${currentBand === band.label ? 'active' : ''}`}
                     style={{ fontSize: 11, padding: '5px 10px' }}
                     onClick={() => setBmiDragKg(((band.lo + band.hi) / 2) * hM2 * hM2)}
                   >
@@ -1114,7 +1117,7 @@ export function TodayTab({ state, updateState }: Props) {
 
             <div
               ref={bmiContainerRef}
-              style={{ height: 150, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', touchAction: 'none' }}
+              style={{ height: 110, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', touchAction: 'none' }}
               onPointerDown={startBmiDrag}
             >
               {(() => {
@@ -1161,7 +1164,7 @@ export function TodayTab({ state, updateState }: Props) {
                       style={{
                         position: 'absolute',
                         left: `${labelCx}%`,
-                        top: 18,
+                        top: 10,
                         transform: 'translateX(-50%)',
                         background: 'rgba(255,255,255,0.92)',
                         border: '1px solid var(--border)',
@@ -1178,14 +1181,27 @@ export function TodayTab({ state, updateState }: Props) {
                     >
                       {w.toFixed(1)} {state.weightUnit} · BMI {b?.toFixed(1) ?? '—'} · {cat}
                     </div>
+                    {/* Horizontal band track: Underweight → Obesity III */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        top: 34,
+                        height: 40,
+                        borderRadius: 20,
+                        background: trackGradient,
+                        border: '1px solid var(--border)',
+                      }}
+                    />
                     {/* Draggable thumb dot sitting on the track */}
                     <div
                       style={{
                         position: 'absolute',
                         left: `${cx}%`,
-                        top: 64,
-                        width: 16,
-                        height: 16,
+                        top: 54,
+                        width: 18,
+                        height: 18,
                         borderRadius: 50,
                         background: 'var(--accent)',
                         border: '2px solid white',

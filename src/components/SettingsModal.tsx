@@ -91,7 +91,7 @@ export function SettingsModal({ state, updateState, onClose, fullPage = false }:
       )}
 
       {/* Version */}
-      <div className="row between small muted" style={{ marginBottom: 16, paddingBottom: 10, borderBottom: '1px solid var(--border)' }}>
+      <div className="row between small muted" style={{ marginTop: 12, marginBottom: 16, paddingBottom: 10, borderBottom: '1px solid var(--border)' }}>
         <span>HealthTrack</span>
         <span>v{APP_VERSION}</span>
       </div>
