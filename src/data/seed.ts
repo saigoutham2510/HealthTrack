@@ -54,7 +54,7 @@ export function defaultHabits(): HabitBlock[] {
       id: 'habit-strength',
       title: 'Full-Body Strength Circuit',
       details:
-        'Goblet squats, push-ups/incline presses, rows, Romanian deadlifts. Progressive overload: +1 rep or small load increments.',
+        'Goblet Squat 3×8–12 @ 12 kg (25 lb) · Push-Up/Incline Press 3×8–15 (or 10 kg/hand) · One-Arm DB Row 3×8–12 @ 14 kg (30 lb) · DB RDL 3×8–12 @ 12 kg/hand · Farmer’s Carry 3×30–40m @ 16 kg/hand. Double progression: +1 rep/session, then +2 kg at top of range.',
       kind: 'strength',
       startMinutes: 7 * 60,
       endMinutes: 7 * 60 + 35,
@@ -67,7 +67,7 @@ export function defaultHabits(): HabitBlock[] {
     {
       id: 'habit-recovery',
       title: 'Active Recovery & Cardio',
-      details: 'Brisk walking, cycling, or incline treadmill in Zone 2.',
+      details: '25–30 min Zone-2 cardio (HR 115–132 bpm: brisk walk 5.0–5.8 km/h, 6–10% incline treadmill, or easy cycling) + 6–8 min 90/90 hip & T-spine mobility.',
       kind: 'recovery',
       startMinutes: 7 * 60,
       endMinutes: 7 * 60 + 30,

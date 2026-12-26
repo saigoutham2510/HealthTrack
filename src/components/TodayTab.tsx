@@ -8,9 +8,11 @@ import {
   ChevronDown,
   ChevronUp,
   Bell,
+  Video,
 } from 'lucide-react';
 import type { AppState, HabitBlock, HabitStatus } from '../types';
 import { activeTimeZone, dateKeyFor } from '../data/seed';
+import { EXERCISES, exerciseVideoURL, type Exercise } from '../data/exercises';
 import {
   bmiCategory,
   calcBMI,
@@ -331,8 +333,83 @@ export function TodayTab({ state, updateState }: Props) {
                 </div>
               </div>
               {open && (
-                <div className="small muted" style={{ paddingLeft: 38, paddingTop: 6 }}>
-                  {block.details}
+                <div style={{ paddingLeft: 34, paddingTop: 8 }}>
+                  {block.kind === 'strength' || block.kind === 'recovery' ? (
+                    (() => {
+                      const ids = block.kind === 'strength' ? state.strengthPlan : state.recoveryPlan;
+                      const list = ids
+                        .map((id) => EXERCISES.find((e) => e.id === id))
+                        .filter((e): e is Exercise => Boolean(e));
+                      return (
+                        <div className="col" style={{ gap: 8 }}>
+                          {block.kind === 'strength' && (
+                            <div
+                              className="small"
+                              style={{
+                                background: 'var(--surface-2)',
+                                border: '1px solid var(--border)',
+                                borderRadius: 10,
+                                padding: '8px 10px',
+                              }}
+                            >
+                              <strong style={{ color: 'var(--accent)' }}>Warm-Up (4 min):</strong>{' '}
+                              <span className="muted">
+                                10 BW squats · 10 hip hinges · 10 arm circles · 1 light goblet set @ 6–8 kg
+                              </span>
+                            </div>
+                          )}
+                          {list.map((ex, idx) => (
+                            <div
+                              key={ex.id}
+                              className="col"
+                              style={{
+                                gap: 3,
+                                background: 'var(--surface-2)',
+                                border: '1px solid var(--border)',
+                                borderRadius: 10,
+                                padding: '8px 10px',
+                              }}
+                            >
+                              <div className="row between" style={{ gap: 6 }}>
+                                <strong style={{ fontSize: 13 }}>
+                                  {idx + 1}. {ex.name}
+                                </strong>
+                                <a
+                                  href={exerciseVideoURL(ex)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn btn-sm"
+                                  style={{ textDecoration: 'none', padding: '3px 7px', fontSize: 11 }}
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <Video size={12} /> Video
+                                </a>
+                              </div>
+                              <div className="small" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                                {ex.defaultMinutes > 0
+                                  ? `${ex.defaultMinutes} min · ${ex.tempo}`
+                                  : `${ex.defaultSets} × ${ex.repRange} @ ${
+                                      ex.defaultLoadKg > 0
+                                        ? `${ex.defaultLoadKg} kg (${Math.round(ex.defaultLoadKg * 2.2)} lb)`
+                                        : 'Bodyweight'
+                                    } · Tempo ${ex.tempo} · Rest ${ex.restSeconds}s`}
+                              </div>
+                              <div className="small muted">{ex.progressionRule}</div>
+                            </div>
+                          ))}
+                          {block.kind === 'strength' && (
+                            <div className="small muted">
+                              <strong>Double Progression:</strong> Pick a load with ~2 reps in reserve. Add +1 rep each session until you hit the top of the rep range cleanly, then add +2 kg and reset to the bottom of the range.
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    <div className="small muted" style={{ whiteSpace: 'pre-line' }}>
+                      {block.details}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
