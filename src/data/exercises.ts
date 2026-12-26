@@ -31,6 +31,11 @@ export interface Exercise {
   pattern: string;
 }
 
+export function exerciseVideoURL(exercise: Exercise): string {
+  const q = encodeURIComponent(`${exercise.name} proper form exercise tutorial`);
+  return `https://www.youtube.com/results?search_query=${q}`;
+}
+
 export const EXERCISES: Exercise[] = [
   { id: 'goblet-squat', name: 'Goblet Squat', dayType: 'strength', style: 'Progressive Overload Compounds', muscles: 'Quads, glutes, core', equipment: 'Dumbbell/Kettlebell', defaultSets: 3, defaultReps: 10, defaultMinutes: 0, cues: ['Hold bell at chest, elbows down', 'Sit between hips, chest tall', 'Drive through mid-foot'], pattern: 'squat' },
   { id: 'split-squat', name: 'Rear-Foot Elevated Split Squat', dayType: 'strength', style: 'Athletic / Injury-Proof', muscles: 'Quads, glutes', equipment: 'Bench + dumbbells', defaultSets: 3, defaultReps: 8, defaultMinutes: 0, cues: ['Front shin slightly forward', 'Lower straight down', 'Keep hips square'], pattern: 'squat' },

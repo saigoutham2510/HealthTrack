@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Lock, Unlock, Shuffle, Play, Timer, Trash2, CheckCircle2, Circle, Plus, BookOpen, X } from 'lucide-react';
+import { Lock, Unlock, Shuffle, Play, Timer, Trash2, CheckCircle2, Circle, Plus, BookOpen, X, Video, ExternalLink } from 'lucide-react';
 import type { AppState, WorkoutDayType, WorkoutSetEntry } from '../types';
-import { EXERCISES, STYLE_BLURB, shuffleWorkout, type Exercise, type TrainingStyle } from '../data/exercises';
+import { EXERCISES, STYLE_BLURB, exerciseVideoURL, shuffleWorkout, type Exercise, type TrainingStyle } from '../data/exercises';
 import { activeTimeZone, dateKeyFor } from '../data/seed';
+import { ExerciseVisual } from './ExerciseVisual';
 
 interface Props {
   state: AppState;
@@ -20,6 +21,7 @@ export function WorkoutsTab({ state, updateState }: Props) {
   const [dayType, setDayType] = useState<WorkoutDayType>(defaultDay);
   const [showLibrary, setShowLibrary] = useState(false);
   const [libSearch, setLibSearch] = useState('');
+  const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
   const [showTimer, setShowTimer] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(state.defaultRestSeconds);
   const [timerLeft, setTimerLeft] = useState(state.defaultRestSeconds);
@@ -211,7 +213,11 @@ export function WorkoutsTab({ state, updateState }: Props) {
           const last = lastPerf(ex.id);
           return (
             <div key={ex.id} className="habit-item row between">
-              <div className="col" style={{ gap: 2 }}>
+              <div
+                className="col"
+                style={{ gap: 2, flex: 1, cursor: 'pointer' }}
+                onClick={() => setSelectedExercise(ex)}
+              >
                 <strong style={{ fontSize: 14 }}>{ex.name}</strong>
                 <span className="small muted">
                   {ex.defaultMinutes > 0 ? `${ex.defaultMinutes} min` : `${ex.defaultSets} × ${ex.defaultReps}`} · {ex.style}
@@ -219,13 +225,22 @@ export function WorkoutsTab({ state, updateState }: Props) {
                 <span className="small muted">{ex.cues.join(' · ')}</span>
                 {last && <span className="small" style={{ color: 'var(--accent)', fontWeight: 600 }}>{last}</span>}
               </div>
-              <button
-                className="btn-ghost"
-                aria-label={locked ? 'Unlock' : 'Lock favorite'}
-                onClick={() => toggleLock(ex.id)}
-              >
-                {locked ? <Lock size={18} color="var(--orange)" /> : <Unlock size={18} color="var(--muted)" />}
-              </button>
+              <div className="row" style={{ gap: 4 }}>
+                <button
+                  className="btn btn-sm"
+                  title="Form diagram & video"
+                  onClick={() => setSelectedExercise(ex)}
+                >
+                  <Video size={14} /> Guide
+                </button>
+                <button
+                  className="btn-ghost"
+                  aria-label={locked ? 'Unlock' : 'Lock favorite'}
+                  onClick={() => toggleLock(ex.id)}
+                >
+                  {locked ? <Lock size={18} color="var(--orange)" /> : <Unlock size={18} color="var(--muted)" />}
+                </button>
+              </div>
             </div>
           );
         })}
@@ -269,15 +284,24 @@ export function WorkoutsTab({ state, updateState }: Props) {
                   const locked = lockedSet.has(ex.id);
                   return (
                     <div key={ex.id} className="habit-item row between">
-                      <div className="col" style={{ gap: 1 }}>
+                      <div
+                        className="col"
+                        style={{ gap: 1, flex: 1, cursor: 'pointer' }}
+                        onClick={() => setSelectedExercise(ex)}
+                      >
                         <span style={{ fontSize: 14, fontWeight: 600 }}>{ex.name}</span>
                         <span className="small muted">
                           {ex.muscles} · {ex.equipment}
                         </span>
                       </div>
-                      <button className="btn-ghost" onClick={() => toggleLock(ex.id)}>
-                        {locked ? <Lock size={16} color="var(--orange)" /> : <Unlock size={16} color="var(--muted)" />}
-                      </button>
+                      <div className="row" style={{ gap: 4 }}>
+                        <button className="btn btn-sm" onClick={() => setSelectedExercise(ex)}>
+                          <Video size={13} />
+                        </button>
+                        <button className="btn-ghost" onClick={() => toggleLock(ex.id)}>
+                          {locked ? <Lock size={16} color="var(--orange)" /> : <Unlock size={16} color="var(--muted)" />}
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -486,6 +510,56 @@ export function WorkoutsTab({ state, updateState }: Props) {
                 Set Default
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Exercise Form & Video Guide Sheet */}
+      {selectedExercise && (
+        <div className="modal-backdrop" onClick={() => setSelectedExercise(null)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="row between">
+              <h2 style={{ margin: 0, flex: 1 }}>{selectedExercise.name}</h2>
+              <button className="btn-ghost" onClick={() => setSelectedExercise(null)}>
+                <X size={20} />
+              </button>
+            </div>
+            <ExerciseVisual pattern={selectedExercise.pattern} name={selectedExercise.name} />
+            <div className="grid-2">
+              <div className="tile">
+                <span className="tile-label">Target</span>
+                <span className="tile-value" style={{ fontSize: 15 }}>
+                  {selectedExercise.defaultMinutes > 0
+                    ? `${selectedExercise.defaultMinutes} min`
+                    : `${selectedExercise.defaultSets} × ${selectedExercise.defaultReps}`}
+                </span>
+              </div>
+              <div className="tile">
+                <span className="tile-label">Equipment</span>
+                <span className="tile-value" style={{ fontSize: 14 }}>{selectedExercise.equipment}</span>
+              </div>
+            </div>
+            <div className="card col" style={{ gap: 4 }}>
+              <strong style={{ fontSize: 13, color: 'var(--accent)' }}>{selectedExercise.style}</strong>
+              <span className="small muted">{STYLE_BLURB[selectedExercise.style]}</span>
+              <span className="small"><strong>Muscles:</strong> {selectedExercise.muscles}</span>
+            </div>
+            <div className="card col" style={{ gap: 6 }}>
+              <h3 style={{ margin: 0 }}>Form Cues</h3>
+              {selectedExercise.cues.map((c, i) => (
+                <div key={i} className="small">
+                  <strong>{i + 1}.</strong> {c}
+                </div>
+              ))}
+            </div>
+            <a
+              className="btn btn-primary"
+              href={exerciseVideoURL(selectedExercise)}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ textDecoration: 'none' }}
+            >
+              <Video size={16} /> Watch Form Video on YouTube <ExternalLink size={14} />
+            </a>
           </div>
         </div>
       )}
