@@ -12,8 +12,15 @@ import {
   Building2,
   Home,
   Shuffle,
+  Droplets,
+  Dumbbell,
+  UtensilsCrossed,
+  Sparkles,
+  Footprints,
+  Moon,
+  Shield,
 } from 'lucide-react';
-import type { AppState, EquipmentTag, HabitBlock, HabitStatus, WorkoutLocation } from '../types';
+import type { AppState, EquipmentTag, HabitBlock, HabitKind, HabitStatus, WorkoutLocation } from '../types';
 import { EQUIPMENT_META, GYM_GEAR, HOME_GEAR, activeTimeZone, dateKeyFor } from '../data/seed';
 import { EXERCISES, exerciseVideoURL, shuffleWorkout, type Exercise } from '../data/exercises';
 import { PlateVisual } from './PlateVisual';
@@ -41,6 +48,7 @@ export function TodayTab({ state, updateState }: Props) {
   const [weightInput, setWeightInput] = useState('');
   const [weightMsg, setWeightMsg] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [checklistFilter, setChecklistFilter] = useState<'all' | 'pending' | 'done'>('all');
 
   const now = new Date();
   const tz = activeTimeZone(state.profile);
@@ -178,41 +186,120 @@ export function TodayTab({ state, updateState }: Props) {
     setWeightMsg(`Logged ${formatWeight(kg, state.weightUnit)}`);
   };
 
+  const todayWaterML = state.drinks
+    .filter(
+      (d) =>
+        dateKeyFor(new Date(d.date), tz) === todayKey &&
+        (d.type === 'water' || d.type === 'electrolytes')
+    )
+    .reduce((s, d) => s + d.volumeML * d.count, 0);
+
+  const visibleBlocks = todaysBlocks.filter((b) => {
+    const st = getHabitStatus(state, b.id, todayKey);
+    if (checklistFilter === 'pending') return st === 'pending';
+    if (checklistFilter === 'done') return st === 'done';
+    return true;
+  });
+
+  const renderHabitIcon = (kind: HabitKind) => {
+    switch (kind) {
+      case 'strength':
+        return <span className="cat-dot" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}><Dumbbell size={14} /></span>;
+      case 'recovery':
+      case 'steps':
+        return <span className="cat-dot" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}><Footprints size={14} /></span>;
+      case 'water':
+        return <span className="cat-dot" style={{ background: 'var(--blue-soft)', color: 'var(--blue)' }}><Droplets size={14} /></span>;
+      case 'meal':
+        return <span className="cat-dot" style={{ background: 'var(--orange-soft)', color: 'var(--orange)' }}><UtensilsCrossed size={14} /></span>;
+      case 'skincareAM':
+      case 'skincarePM':
+        return <span className="cat-dot" style={{ background: 'var(--purple-soft)', color: 'var(--purple)' }}><Sparkles size={14} /></span>;
+      case 'curfew':
+        return <span className="cat-dot" style={{ background: 'var(--purple-soft)', color: 'var(--purple)' }}><Moon size={14} /></span>;
+      case 'guardrail':
+        return <span className="cat-dot" style={{ background: 'var(--red-soft)', color: 'var(--red)' }}><Shield size={14} /></span>;
+      default:
+        return <span className="cat-dot" style={{ background: 'var(--surface-2)', color: 'var(--muted)' }}><CheckCircle2 size={14} /></span>;
+    }
+  };
+
   const ringR = 30;
   const ringC = 2 * Math.PI * ringR;
 
   return (
     <div className="content">
-      {/* Header Completion Ring */}
-      <div className="card row" style={{ gap: 16 }}>
-        <svg width="76" height="76" viewBox="0 0 76 76" style={{ flexShrink: 0 }}>
-          <circle cx="38" cy="38" r={ringR} fill="none" stroke="var(--accent-soft)" strokeWidth="8" />
-          <circle
-            cx="38"
-            cy="38"
-            r={ringR}
-            fill="none"
-            stroke="var(--accent)"
-            strokeWidth="8"
-            strokeLinecap="round"
-            strokeDasharray={ringC}
-            strokeDashoffset={ringC * (1 - pct)}
-            transform="rotate(-90 38 38)"
-          />
-          <text x="38" y="43" textAnchor="middle" fill="var(--text)" fontSize="15" fontWeight="700">
-            {Math.round(pct * 100)}%
-          </text>
-        </svg>
-        <div className="col" style={{ gap: 3 }}>
-          <div style={{ fontSize: 18, fontWeight: 700 }}>
-            {now.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+      {/* Header Completion Ring + Quick Hydration */}
+      <div className="card col" style={{ gap: 12 }}>
+        <div className="row" style={{ gap: 16 }}>
+          <svg width="76" height="76" viewBox="0 0 76 76" style={{ flexShrink: 0 }}>
+            <circle cx="38" cy="38" r={ringR} fill="none" stroke="var(--accent-soft)" strokeWidth="8" />
+            <circle
+              cx="38"
+              cy="38"
+              r={ringR}
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth="8"
+              strokeLinecap="round"
+              strokeDasharray={ringC}
+              strokeDashoffset={ringC * (1 - pct)}
+              transform="rotate(-90 38 38)"
+            />
+            <text x="38" y="43" textAnchor="middle" fill="var(--text)" fontSize="15" fontWeight="800">
+              {Math.round(pct * 100)}%
+            </text>
+          </svg>
+          <div className="col" style={{ gap: 3, flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: '-0.02em' }}>
+              {now.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+            </div>
+            <div className="muted">
+              {doneCount} done · {skippedCount} skipped · {pendingCount} left
+            </div>
+            <div className="row small" style={{ color: 'var(--orange)', fontWeight: 700, gap: 4 }}>
+              <Flame size={14} /> Streak {streak.current} d (best {streak.longest} d)
+            </div>
           </div>
-          <div className="muted">
-            {doneCount} done · {skippedCount} skipped · {pendingCount} pending
+        </div>
+        <div
+          className="row between"
+          style={{
+            background: 'var(--surface-2)',
+            border: '1px solid var(--border)',
+            borderRadius: 12,
+            padding: '8px 10px',
+          }}
+        >
+          <div className="row small" style={{ gap: 6 }}>
+            <Droplets size={15} color="var(--blue)" />
+            <span>
+              Water: <strong>{(todayWaterML / 1000).toFixed(1)}</strong> / {(state.waterGoalML / 1000).toFixed(1)} L
+            </span>
           </div>
-          <div className="row small" style={{ color: 'var(--orange)', fontWeight: 700, gap: 4 }}>
-            <Flame size={14} /> Streak {streak.current} d (best {streak.longest} d)
-          </div>
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={() =>
+              updateState((prev) => ({
+                ...prev,
+                drinks: [
+                  {
+                    id: `dr-${Date.now()}`,
+                    date: new Date().toISOString(),
+                    type: 'water',
+                    count: 1,
+                    volumeML: 500,
+                    kcal: 0,
+                    isAlcohol: false,
+                    note: 'Quick +500 mL',
+                  },
+                  ...prev.drinks,
+                ],
+              }))
+            }
+          >
+            +500 mL
+          </button>
         </div>
       </div>
 
@@ -248,7 +335,7 @@ export function TodayTab({ state, updateState }: Props) {
           </button>
         </div>
         {weightMsg && (
-          <div className="small" style={{ color: weightMsg.startsWith('Logged') ? 'var(--green)' : 'var(--red)' }}>
+          <div className="small" style={{ color: weightMsg.startsWith('Logged') ? 'var(--green)' : 'var(--red)', fontWeight: 600 }}>
             {weightMsg}
           </div>
         )}
@@ -321,16 +408,34 @@ export function TodayTab({ state, updateState }: Props) {
 
       {/* Daily Checklist */}
       <div className="card">
-        <h2>Daily Checklist</h2>
-        {todaysBlocks.length === 0 && <div className="muted">No habits scheduled today.</div>}
-        {todaysBlocks.map((block) => {
+        <div className="row between" style={{ marginBottom: 8 }}>
+          <h2 style={{ margin: 0 }}>Daily Checklist</h2>
+          <div className="segmented" style={{ width: 175 }}>
+            {(['all', 'pending', 'done'] as const).map((f) => (
+              <button
+                key={f}
+                className={checklistFilter === f ? 'active' : ''}
+                style={{ padding: '4px 6px', fontSize: 11.5 }}
+                onClick={() => setChecklistFilter(f)}
+              >
+                {f === 'all' ? 'All' : f === 'pending' ? `Left (${pendingCount})` : `Done (${doneCount})`}
+              </button>
+            ))}
+          </div>
+        </div>
+        {visibleBlocks.length === 0 && (
+          <div className="muted" style={{ padding: '8px 0' }}>
+            {checklistFilter === 'pending' ? 'Everything is complete for today!' : 'No matching items.'}
+          </div>
+        )}
+        {visibleBlocks.map((block) => {
           const status = getHabitStatus(state, block.id, todayKey);
           const st = habitStreaks(state, block);
           const open = expandedId === block.id;
           return (
             <div key={block.id} className="habit-item">
               <div className="row between" style={{ gap: 8 }}>
-                <div className="row" style={{ flex: 1, minWidth: 0 }}>
+                <div className="row" style={{ flex: 1, minWidth: 0, gap: 8 }}>
                   <button
                     className="btn-ghost"
                     aria-label="Toggle done"
@@ -344,6 +449,7 @@ export function TodayTab({ state, updateState }: Props) {
                       <Circle size={22} color="var(--muted)" />
                     )}
                   </button>
+                  {renderHabitIcon(block.kind)}
                   <div
                     className="col"
                     style={{ gap: 2, flex: 1, minWidth: 0, cursor: 'pointer' }}

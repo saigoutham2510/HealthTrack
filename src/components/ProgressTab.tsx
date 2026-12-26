@@ -62,6 +62,7 @@ export function ProgressTab({ state, updateState }: Props) {
   const [thigh, setThigh] = useState(latestMeas?.thighCm ? String(latestMeas.thighCm) : '');
   const [measMsg, setMeasMsg] = useState<string | null>(null);
   const [measMetric, setMeasMetric] = useState<'waistCm' | 'bodyFat' | 'chestCm' | 'hipsCm' | 'thighCm' | 'neckCm'>('waistCm');
+  const [measUnit, setMeasUnit] = useState<'cm' | 'in'>('cm');
 
   // Wearable importer
   const fileRef = useRef<HTMLInputElement>(null);
@@ -139,9 +140,13 @@ export function ProgressTab({ state, updateState }: Props) {
   const tdee = rmr * state.profile.activityFactor;
   const calLow = calcCalorieTarget(tdee, rmr, state.profile.deficitMaxKcal);
   const calHigh = calcCalorieTarget(tdee, rmr, state.profile.deficitMinKcal);
-  const waistNum = Number(waist) || 0;
-  const neckNum = Number(neck) || 0;
-  const hipsNum = Number(hips) || 0;
+  const toCm = (v: string) => {
+    const n = Number(v) || 0;
+    return measUnit === 'in' ? n * 2.54 : n;
+  };
+  const waistNum = toCm(waist);
+  const neckNum = toCm(neck);
+  const hipsNum = toCm(hips);
   const whtr = waistNum > 0 && hNum > 0 ? waistNum / hNum : null;
   const bodyFat =
     waistNum > 0 && neckNum > 0 && hNum > 0
@@ -156,11 +161,11 @@ export function ProgressTab({ state, updateState }: Props) {
         {
           id: `m-${Date.now()}`,
           date: new Date().toISOString(),
-          waistCm: waistNum,
-          neckCm: neckNum,
-          hipsCm: hipsNum,
-          chestCm: Number(chest) || 0,
-          thighCm: Number(thigh) || 0,
+          waistCm: Number(waistNum.toFixed(1)),
+          neckCm: Number(neckNum.toFixed(1)),
+          hipsCm: Number(hipsNum.toFixed(1)),
+          chestCm: Number(toCm(chest).toFixed(1)),
+          thighCm: Number(toCm(thigh).toFixed(1)),
         },
         ...prev.measurements,
       ],
@@ -594,13 +599,22 @@ export function ProgressTab({ state, updateState }: Props) {
           </div>
 
           <div className="card col" style={{ gap: 10 }}>
-            <h2 style={{ margin: 0 }}>Body Measurements &amp; U.S. Navy Body Fat %</h2>
+            <div className="row between">
+              <h2 style={{ margin: 0 }}>Body Measurements</h2>
+              <div className="segmented" style={{ width: 92 }}>
+                {(['cm', 'in'] as const).map((u) => (
+                  <button key={u} className={measUnit === u ? 'active' : ''} onClick={() => setMeasUnit(u)}>
+                    {u}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="grid-2">
-              <input className="input" type="number" step="0.1" placeholder="Waist at navel (cm)" value={waist} onChange={(e) => setWaist(e.target.value)} />
-              <input className="input" type="number" step="0.1" placeholder="Neck (cm)" value={neck} onChange={(e) => setNeck(e.target.value)} />
-              <input className="input" type="number" step="0.1" placeholder="Hips (cm)" value={hips} onChange={(e) => setHips(e.target.value)} />
-              <input className="input" type="number" step="0.1" placeholder="Chest (cm)" value={chest} onChange={(e) => setChest(e.target.value)} />
-              <input className="input" type="number" step="0.1" placeholder="Thigh (cm)" value={thigh} onChange={(e) => setThigh(e.target.value)} />
+              <input className="input" type="number" step="0.1" placeholder={`Waist at navel (${measUnit})`} value={waist} onChange={(e) => setWaist(e.target.value)} />
+              <input className="input" type="number" step="0.1" placeholder={`Neck (${measUnit})`} value={neck} onChange={(e) => setNeck(e.target.value)} />
+              <input className="input" type="number" step="0.1" placeholder={`Hips (${measUnit})`} value={hips} onChange={(e) => setHips(e.target.value)} />
+              <input className="input" type="number" step="0.1" placeholder={`Chest (${measUnit})`} value={chest} onChange={(e) => setChest(e.target.value)} />
+              <input className="input" type="number" step="0.1" placeholder={`Thigh (${measUnit})`} value={thigh} onChange={(e) => setThigh(e.target.value)} />
             </div>
             {(whtr !== null || bodyFat !== null) && (
               <div className="grid-2">
