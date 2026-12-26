@@ -35,6 +35,45 @@ export function bmiCategory(bmi: number): string {
   return 'Obesity III';
 }
 
+export interface BMIMilestone {
+  targetKg: number;
+  targetCategory: string;
+  currentCategory: string;
+  kgToGo: number; // positive = lose this much; negative = gain this much
+}
+
+/** Next BMI milestone weight to reach the next healthier category (e.g. Obesity I → Overweight). */
+export function bmiNextMilestone(weightKg: number, heightCm: number): BMIMilestone | null {
+  const bmi = calcBMI(weightKg, heightCm);
+  if (bmi === null) return null;
+  const m = heightCm / 100;
+  const currentCategory = bmiCategory(bmi);
+
+  let threshold: number;
+  let targetCategory: string;
+  if (bmi >= 40) {
+    threshold = 39.9;
+    targetCategory = 'Obesity II';
+  } else if (bmi >= 35) {
+    threshold = 34.9;
+    targetCategory = 'Obesity I';
+  } else if (bmi >= 30) {
+    threshold = 29.9;
+    targetCategory = 'Overweight';
+  } else if (bmi >= 25) {
+    threshold = 24.9;
+    targetCategory = 'Normal';
+  } else if (bmi < 18.5) {
+    threshold = 18.5;
+    targetCategory = 'Normal';
+  } else {
+    return null; // already in healthy Normal range
+  }
+
+  const targetKg = threshold * m * m;
+  return { targetKg, targetCategory, currentCategory, kgToGo: weightKg - targetKg };
+}
+
 export function healthyWeightRange(heightCm: number): [number, number] {
   const m = heightCm / 100;
   return [18.5 * m * m, 24.9 * m * m];

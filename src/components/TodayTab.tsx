@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   CheckCheck,
@@ -65,6 +65,7 @@ import { exportJSONBackup } from '../utils/transfer';
 import { PlateVisual } from './PlateVisual';
 import {
   bmiCategory,
+  bmiNextMilestone,
   calcBMI,
   formatMinutes,
   formatWeight,
@@ -86,6 +87,7 @@ interface Props {
 export function TodayTab({ state, updateState }: Props) {
   const [dayOffset, setDayOffset] = useState(0);
   const [weightInput, setWeightInput] = useState('');
+  const weightInputRef = useRef<HTMLInputElement>(null);
   const [weightMsg, setWeightMsg] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [checklistFilter, setChecklistFilter] = useState<'all' | 'pending' | 'done'>('all');
@@ -185,6 +187,7 @@ export function TodayTab({ state, updateState }: Props) {
   const lostPct = startKg > 0 ? (lostKg / startKg) * 100 : 0;
   const bmi = latest ? calcBMI(latest.weightKg, state.profile.heightCm) : null;
   const toTarget = latest ? Math.max(latest.weightKg - state.profile.targetWeightKg, 0) : 0;
+  const milestone = latest && bmi !== null ? bmiNextMilestone(latest.weightKg, state.profile.heightCm) : null;
 
   // Protein & Meal logs for selected date (calculated dynamically from latest weight)
   const allRecipes = [...RECIPES, ...state.customRecipes];
@@ -589,6 +592,10 @@ export function TodayTab({ state, updateState }: Props) {
   const dismissBackupBanner = () => {
     const plus7 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7, 12, 0, 0);
     updateState((prev) => ({ ...prev, backupDismissedUntil: dateKeyFor(plus7, tz) }));
+  };
+
+  const focusWeight = () => {
+    weightInputRef.current?.focus();
   };
 
   const logWeight = () => {
@@ -1026,6 +1033,7 @@ export function TodayTab({ state, updateState }: Props) {
         </div>
         <div className="row">
           <input
+            ref={weightInputRef}
             className="input"
             type="number"
             inputMode="decimal"
@@ -1071,10 +1079,18 @@ export function TodayTab({ state, updateState }: Props) {
             </span>
             <span className="tile-sub">vs. prior 7 days</span>
           </div>
-          <div className="tile">
+          <div className="tile" onClick={focusWeight} style={{ cursor: 'pointer' }}>
             <span className="tile-label">Live BMI</span>
             <span className="tile-value">{bmi !== null ? bmi.toFixed(1) : '—'}</span>
-            <span className="tile-sub">{bmi !== null ? bmiCategory(bmi) : ''}</span>
+            <span className="tile-sub">
+              {bmi !== null ? bmiCategory(bmi) : ''}
+              {milestone ? (
+                <span style={{ display: 'block', fontSize: 11, marginTop: 2 }}>
+                  Next: {milestone.targetCategory} @ {formatWeight(milestone.targetKg, state.weightUnit)}
+                  {milestone.kgToGo > 0 ? ` (−${milestone.kgToGo.toFixed(1)})` : ` (+${(-milestone.kgToGo).toFixed(1)})`}
+                </span>
+              ) : null}
+            </span>
           </div>
           <div className="tile">
             <span className="tile-label">Total Lost</span>
