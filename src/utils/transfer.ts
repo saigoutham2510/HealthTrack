@@ -1,5 +1,5 @@
 import type { AppState, WearableMetric, WeightEntry } from '../types';
-import { createInitialState, dateKeyFor } from '../data/seed';
+import { createInitialState, dateKeyFor, defaultHabits } from '../data/seed';
 import { LBS_PER_KG } from './analytics';
 
 export const STORAGE_KEY = 'healthtrack_v1';
@@ -11,11 +11,38 @@ export function loadState(): AppState {
     if (!raw) return createInitialState();
     const parsed = JSON.parse(raw) as Partial<AppState>;
     const base = createInitialState();
-    return {
+    let habits = parsed.habits && parsed.habits.length > 0 ? [...parsed.habits] : base.habits;
+    let waterGoalML = parsed.waterGoalML ?? base.waterGoalML;
+
+    // One-time v1 -> v2 migration: upgrade existing users to 4L target + 4 water checklist blocks
+    if ((parsed.version ?? 1) < 2) {
+      if (waterGoalML < 4000) waterGoalML = 4000;
+      const defaultsById = new Map(defaultHabits().map((h) => [h.id, h]));
+      // Update existing water-am / water-pm titles & details
+      habits = habits.map((h) => {
+        if (h.id === 'habit-water-am' || h.id === 'habit-water-pm') {
+          const updated = defaultsById.get(h.id);
+          return updated ? { ...h, title: updated.title, details: updated.details, startMinutes: updated.startMinutes, endMinutes: updated.endMinutes } : h;
+        }
+        return h;
+      });
+      // Inject missing mid-morning (2L) and evening (4L) water blocks
+      for (const id of ['habit-water-mid', 'habit-water-eve']) {
+        if (!habits.some((h) => h.id === id)) {
+          const block = defaultsById.get(id);
+          if (block) habits.push(block);
+        }
+      }
+      habits.sort((a, b) => a.startMinutes - b.startMinutes);
+    }
+
+    const migrated: AppState = {
       ...base,
       ...parsed,
+      version: 2,
+      waterGoalML,
       profile: { ...base.profile, ...(parsed.profile ?? {}) },
-      habits: parsed.habits && parsed.habits.length > 0 ? parsed.habits : base.habits,
+      habits,
       habitLogs: parsed.habitLogs ?? {},
       skincare: parsed.skincare ?? {},
       weights: parsed.weights ?? base.weights,
@@ -29,6 +56,8 @@ export function loadState(): AppState {
       mealPlan: parsed.mealPlan ?? [],
       wearables: parsed.wearables ?? [],
     };
+    if ((parsed.version ?? 1) < 2) saveState(migrated);
+    return migrated;
   } catch {
     return createInitialState();
   }
