@@ -129,16 +129,26 @@ export function RecipesTab({ state, updateState }: Props) {
             P 35% · C 40% · F 25%
           </span>
         </div>
-        <PlateVisual />
+        <div className="segmented" style={{ width: '100%' }}>
+          {(['breakfast', 'lunch', 'dinner'] as const).map((pm) => {
+            const active = (meal === 'breakfast' || meal === 'lunch' || meal === 'dinner' ? meal : 'breakfast') === pm;
+            return (
+              <button key={pm} className={active ? 'active' : ''} onClick={() => setMeal(pm)}>
+                {pm[0].toUpperCase() + pm.slice(1)}
+              </button>
+            );
+          })}
+        </div>
+        <PlateVisual meal={meal === 'breakfast' || meal === 'lunch' || meal === 'dinner' ? meal : 'breakfast'} />
         <div className="grid-2 small">
           <div>
             <strong style={{ color: 'var(--green)' }}>50% Kura / Salad:</strong> Palakura, bendakaya/beerakaya fry, perugu pachadi
           </div>
           <div>
-            <strong style={{ color: 'var(--accent)' }}>30% Protein:</strong> Kodi Vepudu, Miriyala Kodi, Chepala Pulusu, Guddu Porutu
+            <strong style={{ color: 'var(--accent)' }}>30% Protein:</strong> Guddu Porutu, Kodi Vepudu, Miriyala Kodi, Chepala Pulusu
           </div>
           <div>
-            <strong style={{ color: 'var(--orange)' }}>15% Carbs:</strong> ½ cup sona masoori/brown rice, pesarattu, ragi dosa, pappu
+            <strong style={{ color: 'var(--orange)' }}>15% Carbs:</strong> Pesarattu/ragi dosa (AM) or ½ cup rice + pappu (PM)
           </div>
           <div>
             <strong style={{ color: 'var(--purple)' }}>5% Fat:</strong> 1–2 tsp measured groundnut / sesame oil

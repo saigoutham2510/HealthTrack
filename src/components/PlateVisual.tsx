@@ -1,9 +1,63 @@
+export type PlateMealKind = 'breakfast' | 'lunch' | 'dinner';
+
+const PLATE_COPY: Record<
+  PlateMealKind,
+  {
+    vegTitle: string;
+    vegLine1: string;
+    vegLine2: string;
+    protLine1: string;
+    protLine2: string;
+    carbLine: string;
+    fatLine1: string;
+    fatLine2: string;
+  }
+> = {
+  breakfast: {
+    vegTitle: 'Greens / Veg',
+    vegLine1: 'Palakura · Tomato',
+    vegLine2: 'Cucumber · Pudina',
+    protLine1: 'Guddu Porutu',
+    protLine2: '2 Whole + 3 Whites',
+    carbLine: '2 Pesarattus / Ragi',
+    fatLine1: '1 tsp oil',
+    fatLine2: 'measured',
+  },
+  lunch: {
+    vegTitle: 'Kura / Salad',
+    vegLine1: 'Palakura · Bendakaya',
+    vegLine2: 'Perugu Pachadi',
+    protLine1: 'Kodi Vepudu /',
+    protLine2: 'Miriyala Kodi (45g+)',
+    carbLine: '½c Rice + ¾c Pappu',
+    fatLine1: '1–2 tsp',
+    fatLine2: 'groundnut oil',
+  },
+  dinner: {
+    vegTitle: 'Light Kura',
+    vegLine1: 'Beerakaya · Beans',
+    vegLine2: 'Cucumber Salad',
+    protLine1: 'Chepala Pulusu /',
+    protLine2: 'Kodi Charu / Eggs',
+    carbLine: '½c Rice / Charu only',
+    fatLine1: '1–2 tsp',
+    fatLine2: 'sesame / oil',
+  },
+};
+
 /**
- * Top-down visual plate reference (50% Veggies, 30% Lean Protein, 15% Smart Carbs, 5% Measured Fat)
- * tailored for Indian Non-Veg fat-loss & muscle-retention meals.
+ * Top-down visual Telugu meal plate reference tailored per meal (Breakfast, Lunch, Dinner).
  */
-export function PlateVisual({ compact = false }: { compact?: boolean }) {
+export function PlateVisual({
+  compact = false,
+  meal = 'lunch',
+}: {
+  compact?: boolean;
+  meal?: PlateMealKind;
+}) {
   const size = compact ? 190 : 230;
+  const c = PLATE_COPY[meal];
+
   return (
     <div
       style={{
@@ -19,13 +73,12 @@ export function PlateVisual({ compact = false }: { compact?: boolean }) {
         width={size + 50}
         height={size}
         role="img"
-        aria-label="Visual meal plate ratio: 50% veggies, 30% lean protein, 15% smart carbs, 5% measured fat"
+        aria-label={`Visual Telugu ${meal} plate ratio: 50% veggies, 30% lean protein, 15% smart carbs, 5% measured fat`}
       >
-        {/* Outer plate rim */}
         <circle cx="122" cy="120" r="106" fill="var(--surface)" stroke="var(--border)" strokeWidth="3" />
         <circle cx="122" cy="120" r="96" fill="var(--surface-2)" />
 
-        {/* Left half: 50% Veggies & Salad (top 122,24 -> bottom 122,216 via left arc) */}
+        {/* 50% Veggies */}
         <path
           d="M 122 120 L 122 24 A 96 96 0 0 0 122 216 Z"
           fill="#16a34a"
@@ -33,9 +86,7 @@ export function PlateVisual({ compact = false }: { compact?: boolean }) {
           stroke="#16a34a"
           strokeWidth="2.5"
         />
-
-        {/* Top-right ~30% (108 deg from top clockwise -> 18 deg below right horizontal) */}
-        {/* Angle -90deg (122,24) to +18deg: x = 122 + 96*cos(18°) = 213.3, y = 120 + 96*sin(18°) = 149.7 */}
+        {/* 30% Lean Protein */}
         <path
           d="M 122 120 L 122 24 A 96 96 0 0 1 213.3 149.7 Z"
           fill="#0d9488"
@@ -43,8 +94,7 @@ export function PlateVisual({ compact = false }: { compact?: boolean }) {
           stroke="#0d9488"
           strokeWidth="2.5"
         />
-
-        {/* Bottom-right ~20% remaining on plate: 15% Smart Carbs (from +18deg to +90deg) */}
+        {/* 15% Smart Carbs */}
         <path
           d="M 122 120 L 213.3 149.7 A 96 96 0 0 1 122 216 Z"
           fill="#ea580c"
@@ -53,25 +103,24 @@ export function PlateVisual({ compact = false }: { compact?: boolean }) {
           strokeWidth="2.5"
         />
 
-        {/* Center divider lines crisp */}
         <line x1="122" y1="24" x2="122" y2="216" stroke="var(--surface)" strokeWidth="2.5" />
         <line x1="122" y1="120" x2="213.3" y2="149.7" stroke="var(--surface)" strokeWidth="2.5" />
 
-        {/* 50% Veggies label */}
+        {/* 50% label */}
         <text x="74" y="98" textAnchor="middle" fill="var(--green)" fontSize="15" fontWeight="800">
           50%
         </text>
         <text x="74" y="114" textAnchor="middle" fill="var(--text)" fontSize="11" fontWeight="700">
-          Kura / Salad
+          {c.vegTitle}
         </text>
         <text x="74" y="128" textAnchor="middle" fill="var(--muted)" fontSize="8.5">
-          Palakura · Bendakaya
+          {c.vegLine1}
         </text>
         <text x="74" y="139" textAnchor="middle" fill="var(--muted)" fontSize="8.5">
-          Beerakaya · Perugu
+          {c.vegLine2}
         </text>
 
-        {/* 30% Protein label */}
+        {/* 30% label */}
         <text x="166" y="84" textAnchor="middle" fill="var(--accent)" fontSize="15" fontWeight="800">
           30%
         </text>
@@ -79,13 +128,13 @@ export function PlateVisual({ compact = false }: { compact?: boolean }) {
           Lean Protein
         </text>
         <text x="166" y="112" textAnchor="middle" fill="var(--muted)" fontSize="8.5">
-          Kodi Vepudu / Fish
+          {c.protLine1}
         </text>
         <text x="166" y="123" textAnchor="middle" fill="var(--muted)" fontSize="8.5">
-          or Guddu Porutu (40g+)
+          {c.protLine2}
         </text>
 
-        {/* 15% Carbs label */}
+        {/* 15% label */}
         <text x="155" y="168" textAnchor="middle" fill="var(--orange)" fontSize="13" fontWeight="800">
           15%
         </text>
@@ -93,10 +142,10 @@ export function PlateVisual({ compact = false }: { compact?: boolean }) {
           Smart Carbs
         </text>
         <text x="155" y="193" textAnchor="middle" fill="var(--muted)" fontSize="8">
-          ½c Rice / Pesarattu
+          {c.carbLine}
         </text>
 
-        {/* Side small bowl: 5% Measured Healthy Fat */}
+        {/* 5% Fat side bowl */}
         <circle
           cx="248"
           cy="62"
@@ -113,10 +162,10 @@ export function PlateVisual({ compact = false }: { compact?: boolean }) {
           Fat
         </text>
         <text x="248" y="100" textAnchor="middle" fill="var(--muted)" fontSize="8">
-          1–2 tsp groundnut
+          {c.fatLine1}
         </text>
         <text x="248" y="110" textAnchor="middle" fill="var(--muted)" fontSize="8">
-          / sesame oil
+          {c.fatLine2}
         </text>
       </svg>
     </div>

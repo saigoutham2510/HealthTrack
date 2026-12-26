@@ -437,6 +437,12 @@ export function TodayTab({ state, updateState }: Props) {
                       const lower = block.title.toLowerCase();
                       const isBreakfast = lower.includes('breakfast');
                       const isDinner = lower.includes('dinner');
+                      const mealKind = isBreakfast ? 'breakfast' : isDinner ? 'dinner' : 'lunch';
+                      const vegNote = isBreakfast
+                        ? 'Palakura/tomato in eggs + cucumber slices & pudina pachadi'
+                        : isDinner
+                          ? 'Beerakaya / beans vepudu + cucumber salad'
+                          : 'Palakura, bendakaya vepudu, dosakaya/cucumber perugu pachadi';
                       const carbNote = isBreakfast
                         ? '2 pesarattus, 2 ragi dosas, 2 idlis, or ½ cup oats upma'
                         : isDinner
@@ -444,7 +450,9 @@ export function TodayTab({ state, updateState }: Props) {
                           : '½ cup cooked brown/sona masoori rice + ¾ cup palakura/tomato pappu';
                       const proteinNote = isBreakfast
                         ? '30–35 g: Guddu porutu (2 whole + 3 whites) or pesarattu + egg white ukkiri'
-                        : '40–50 g: 200 g Andhra Kodi Vepudu, Miriyala Kodi, Chepala Pulusu, or Guddu Pulusu';
+                        : isDinner
+                          ? '40–45 g: 200 g Chepala Pulusu, Tawa Chepala Vepudu, Kodi Charu, or Guddu Pulusu'
+                          : '45–50 g: 200 g Andhra Kodi Vepudu, Miriyala Kodi, or Karivepaku Chicken';
                       return (
                         <div className="col" style={{ gap: 8 }}>
                           <div
@@ -458,12 +466,14 @@ export function TodayTab({ state, updateState }: Props) {
                             }}
                           >
                             <div className="row between small">
-                              <strong style={{ color: 'var(--accent)' }}>Telugu Plate Ratio</strong>
+                              <strong style={{ color: 'var(--accent)' }}>
+                                Telugu {mealKind[0].toUpperCase() + mealKind.slice(1)} Plate
+                              </strong>
                               <span className="muted">P 35% · C 40% · F 25%</span>
                             </div>
-                            <PlateVisual compact />
+                            <PlateVisual compact meal={mealKind} />
                             <div className="small">
-                              <strong style={{ color: 'var(--green)' }}>½ Plate (50%) Kura/Salad:</strong> Palakura, bendakaya/beerakaya vepudu, dosakaya/cucumber perugu pachadi
+                              <strong style={{ color: 'var(--green)' }}>½ Plate (50%) Veggies:</strong> {vegNote}
                             </div>
                             <div className="small">
                               <strong style={{ color: 'var(--accent)' }}>⅓ Plate (30%) Protein:</strong> {proteinNote}
@@ -472,7 +482,8 @@ export function TodayTab({ state, updateState }: Props) {
                               <strong style={{ color: 'var(--orange)' }}>⅙ Plate (15%) Carbs:</strong> {carbNote}
                             </div>
                             <div className="small">
-                              <strong style={{ color: 'var(--purple)' }}>Thumb (5%) Fats:</strong> 1–2 tsp measured groundnut / sesame oil
+                              <strong style={{ color: 'var(--purple)' }}>Thumb (5%) Fats:</strong>{' '}
+                              {isBreakfast ? '1 tsp measured groundnut oil' : '1–2 tsp measured groundnut / sesame oil'}
                             </div>
                           </div>
                         </div>
