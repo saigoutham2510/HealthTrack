@@ -160,13 +160,27 @@ export function TodayTab({ state, updateState }: Props) {
       )
     : undefined;
 
-  // Protein & Meal logs for selected date
+  // Weight stats
+  const sortedWeights = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
+  const latest = sortedWeights[sortedWeights.length - 1];
+  const currentWeightKg = latest?.weightKg ?? state.profile.startingWeightKg;
+  const series = weightSeries(sortedWeights, tz);
+  const rolling7 = series[series.length - 1]?.rollingAvg;
+  const weeklyDelta = weeklyWeightChange(sortedWeights);
+  const startKg = state.profile.startingWeightKg || sortedWeights[0]?.weightKg || 0;
+  const lostKg = latest ? startKg - latest.weightKg : 0;
+  const lostPct = startKg > 0 ? (lostKg / startKg) * 100 : 0;
+  const bmi = latest ? calcBMI(latest.weightKg, state.profile.heightCm) : null;
+  const toTarget = latest ? Math.max(latest.weightKg - state.profile.targetWeightKg, 0) : 0;
+
+  // Protein & Meal logs for selected date (calculated dynamically from latest weight)
   const allRecipes = [...RECIPES, ...state.customRecipes];
   const todayMeals = state.mealLogs?.[todayKey] ?? [];
   const todayProteinG = todayMeals.reduce((s, m) => s + m.proteinG, 0);
   const todayMealKcal = todayMeals.reduce((s, m) => s + m.kcal, 0);
-  const proteinFloorG = Math.max(80, Math.round(state.profile.targetWeightKg * state.profile.proteinMinGPerKg));
-  const proteinPct = Math.min(1, todayProteinG / proteinFloorG);
+  const proteinByWeightG = Math.max(80, Math.round(currentWeightKg * state.profile.proteinMinGPerKg));
+  const proteinMinFloorG = Math.max(80, Math.round(state.profile.targetWeightKg * state.profile.proteinMinGPerKg));
+  const proteinPct = Math.min(1, todayProteinG / proteinByWeightG);
 
   // Daily Sleep & Energy Check-in
   const checkIn = state.dailyCheckIns?.[todayKey] ?? { dateKey: todayKey };
@@ -179,18 +193,6 @@ export function TodayTab({ state, updateState }: Props) {
     Number.isFinite(daysSinceBackup) &&
     daysSinceBackup >= 30 &&
     (!state.backupDismissedUntil || realTodayKey >= state.backupDismissedUntil);
-
-  // Weight stats
-  const sortedWeights = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
-  const latest = sortedWeights[sortedWeights.length - 1];
-  const series = weightSeries(sortedWeights, tz);
-  const rolling7 = series[series.length - 1]?.rollingAvg;
-  const weeklyDelta = weeklyWeightChange(sortedWeights);
-  const startKg = state.profile.startingWeightKg || sortedWeights[0]?.weightKg || 0;
-  const lostKg = latest ? startKg - latest.weightKg : 0;
-  const lostPct = startKg > 0 ? (lostKg / startKg) * 100 : 0;
-  const bmi = latest ? calcBMI(latest.weightKg, state.profile.heightCm) : null;
-  const toTarget = latest ? Math.max(latest.weightKg - state.profile.targetWeightKg, 0) : 0;
 
   const ownedSet = new Set<EquipmentTag>(['bodyweight', ...state.ownedEquipment]);
 
@@ -724,15 +726,20 @@ export function TodayTab({ state, updateState }: Props) {
         >
           <div className="row between" style={{ gap: 8 }}>
             <div
-              className="row small"
-              style={{ gap: 6, flex: 1, cursor: 'pointer' }}
+              className="col"
+              style={{ gap: 2, flex: 1, cursor: 'pointer' }}
               onClick={() => setShowProteinQuick((v) => !v)}
             >
-              <UtensilsCrossed size={14} color="var(--orange)" />
-              <span>
-                Protein: <strong>{todayProteinG}</strong> / {proteinFloorG} g
+              <div className="row small" style={{ gap: 6 }}>
+                <UtensilsCrossed size={14} color="var(--orange)" />
+                <span>
+                  Protein: <strong>{todayProteinG}</strong> / {proteinByWeightG} g
+                </span>
+                {todayMealKcal > 0 && <span className="muted">· {todayMealKcal} kcal</span>}
+              </div>
+              <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+                {state.profile.proteinMinGPerKg} g/kg × {formatWeight(currentWeightKg, state.weightUnit)} (min floor {proteinMinFloorG} g)
               </span>
-              {todayMealKcal > 0 && <span className="muted">· {todayMealKcal} kcal</span>}
             </div>
             <button
               className="btn btn-primary btn-sm"
@@ -1184,17 +1191,8 @@ export function TodayTab({ state, updateState }: Props) {
                       return (
                         <div className="col" style={{ gap: 8 }}>
                           {/* Gym / Home & Equipment Selector */}
-                          <div
-                            className="col"
-                            style={{
-                              gap: 8,
-                              background: 'var(--surface-2)',
-                              border: '1px solid var(--border)',
-                              borderRadius: 10,
-                              padding: '8px 10px',
-                            }}
-                          >
-                            <div className="row between" style={{ gap: 6 }}>
+                          <div className="gear-panel">
+                            <div className="row between" style={{ gap: 8 }}>
                               <div className="segmented" style={{ flex: 1 }}>
                                 <button
                                   className={state.workoutLocation === 'gym' ? 'active' : ''}
@@ -1204,7 +1202,7 @@ export function TodayTab({ state, updateState }: Props) {
                                   }}
                                 >
                                   <span className="row" style={{ justifyContent: 'center', gap: 5 }}>
-                                    <Building2 size={13} /> Gym
+                                    <Building2 size={14} /> Gym
                                   </span>
                                 </button>
                                 <button
@@ -1215,12 +1213,13 @@ export function TodayTab({ state, updateState }: Props) {
                                   }}
                                 >
                                   <span className="row" style={{ justifyContent: 'center', gap: 5 }}>
-                                    <Home size={13} /> Home
+                                    <Home size={14} /> Home
                                   </span>
                                 </button>
                               </div>
                               <button
                                 className="btn btn-sm"
+                                style={{ padding: '7px 11px' }}
                                 title="Shuffle workout for selected gear"
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -1230,22 +1229,27 @@ export function TodayTab({ state, updateState }: Props) {
                                 <Shuffle size={13} /> Shuffle
                               </button>
                             </div>
-                            <div className="row wrap" style={{ gap: 5 }}>
+                            <div className="row between" style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, letterSpacing: '0.04em' }}>
+                              <span>EQUIPMENT I HAVE</span>
+                              <span>{ownedSet.size} selected</span>
+                            </div>
+                            <div className="gear-grid">
                               {EQUIPMENT_META.filter((m) => state.workoutLocation === 'gym' || m.id !== 'machines').map((item) => {
                                 const active = ownedSet.has(item.id);
                                 return (
                                   <button
                                     key={item.id}
-                                    className={`chip ${active ? 'active' : ''}`}
-                                    style={{ fontSize: 11, padding: '4px 8px' }}
+                                    className={`gear-chip ${active ? 'active' : ''}`}
                                     disabled={item.id === 'bodyweight'}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       toggleGear(item.id);
                                     }}
                                   >
-                                    {active ? '✓ ' : ''}
-                                    {item.label}
+                                    <span className="gear-chip-dot">{active ? '✓' : ''}</span>
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {item.label}
+                                    </span>
                                   </button>
                                 );
                               })}

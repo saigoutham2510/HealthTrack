@@ -9,6 +9,9 @@ import {
   Upload,
   Stethoscope,
   Trash2,
+  ChevronLeft,
+  ChevronRight,
+  BookmarkPlus,
 } from 'lucide-react';
 import type { AppState } from '../types';
 import {
@@ -49,6 +52,7 @@ export function ProgressTab({ state, updateState }: Props) {
   const [section, setSection] = useState<SectionView>('overview');
   const [range, setRange] = useState<7 | 30 | 90 | 0>(7);
   const [selectedWeightIdx, setSelectedWeightIdx] = useState<number | null>(null);
+  const [weekOffset, setWeekOffset] = useState(0);
 
   // Calculator state
   const latestWeight = [...state.weights].sort((a, b) => a.date.localeCompare(b.date)).slice(-1)[0];
@@ -505,7 +509,7 @@ export function ProgressTab({ state, updateState }: Props) {
                       {avgProteinG !== null ? `${avgProteinG} g/d` : '—'}
                     </span>
                     <span className="tile-sub">
-                      Floor {Math.round(state.profile.targetWeightKg * state.profile.proteinMinGPerKg)} g/d
+                      Target {Math.round(curKg * state.profile.proteinMinGPerKg)} g/d ({state.profile.proteinMinGPerKg} g/kg)
                     </span>
                   </div>
                   <div className="tile">
@@ -1050,62 +1054,242 @@ export function ProgressTab({ state, updateState }: Props) {
         </div>
       )}
 
-      {section === 'summary' && (
-        <div className="col" style={{ gap: 12 }}>
-          <div className="summary-gradient col" style={{ gap: 12 }}>
-            <div className="row between">
-              <div className="row" style={{ gap: 6 }}>
-                <img src="./icon-192.png" alt="HealthTrack" width={20} height={20} style={{ borderRadius: 5 }} />
-                <strong style={{ color: 'var(--accent)' }}>HealthTrack</strong>
-              </div>
-              <span className="small muted">Last 7 Days</span>
-            </div>
-            <div style={{ fontSize: 22, fontWeight: 800 }}>Weekly Progress</div>
-            <div className="grid-2">
-              <div className="tile">
-                <span className="tile-label">7-Day Avg Weight</span>
-                <span className="tile-value">{rolling7 !== undefined ? formatWeight(rolling7, state.weightUnit) : '—'}</span>
-              </div>
-              <div className="tile">
-                <span className="tile-label">Weekly Change</span>
-                <span className="tile-value">
-                  {wkDelta !== null
-                    ? `${wkDelta >= 0 ? '+' : ''}${toDisplayWeight(wkDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}`
-                    : '—'}
+      {section === 'summary' && (() => {
+        const now = new Date();
+        const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + weekOffset * 7, 12, 0, 0);
+        const weekDates = Array.from({ length: 7 }, (_, i) =>
+          new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - 6 + i, 12, 0, 0)
+        );
+        const startDate = weekDates[0];
+        const weekKeys = weekDates.map((d) => dateKeyFor(d, tz));
+        const weekKeySet = new Set(weekKeys);
+        const startKey = weekKeys[0];
+        const endKey = weekKeys[6];
+        const fmtShort = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        const weekRangeLabel = `${fmtShort(startDate)} – ${fmtShort(endDate)}`;
+
+        // Prior 7-day window for weekly change comparison
+        const priorKeys = new Set(
+          Array.from({ length: 7 }, (_, i) =>
+            dateKeyFor(new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() - 7 + i, 12, 0, 0), tz)
+          )
+        );
+
+        const thisWeekWeights = state.weights.filter((w) => weekKeySet.has(dateKeyFor(new Date(w.date), tz)));
+        const priorWeekWeights = state.weights.filter((w) => priorKeys.has(dateKeyFor(new Date(w.date), tz)));
+        const selAvgWeight =
+          thisWeekWeights.length > 0
+            ? thisWeekWeights.reduce((s, w) => s + w.weightKg, 0) / thisWeekWeights.length
+            : weekOffset === 0
+              ? rolling7
+              : undefined;
+        const priorAvgWeight =
+          priorWeekWeights.length > 0
+            ? priorWeekWeights.reduce((s, w) => s + w.weightKg, 0) / priorWeekWeights.length
+            : undefined;
+        const selDelta =
+          selAvgWeight !== undefined && priorAvgWeight !== undefined
+            ? selAvgWeight - priorAvgWeight
+            : weekOffset === 0
+              ? wkDelta
+              : null;
+
+        const selAdherence = Math.round(
+          (weekDates.reduce((s, d) => s + dayCompletion(state, d), 0) / 7) * 100
+        );
+        const selWorkouts = state.workouts.filter((w) => weekKeySet.has(dateKeyFor(new Date(w.date), tz)));
+        const selStrength = selWorkouts.filter((w) => w.dayType === 'strength').length;
+        const selDrinks = state.drinks.filter((d) => weekKeySet.has(dateKeyFor(new Date(d.date), tz)));
+        const selAlcDays = new Set(selDrinks.filter((d) => d.isAlcohol).map((d) => dateKeyFor(new Date(d.date), tz)));
+        const selAvgWater = Math.round(
+          selDrinks
+            .filter((d) => d.type === 'water' || d.type === 'electrolytes')
+            .reduce((s, d) => s + d.volumeML * d.count, 0) / 7
+        );
+        const selProteinDays = weekKeys
+          .map((k) => (state.mealLogs?.[k] ?? []).reduce((s, m) => s + m.proteinG, 0))
+          .filter((g) => g > 0);
+        const selAvgProtein = selProteinDays.length
+          ? Math.round(selProteinDays.reduce((a, b) => a + b, 0) / selProteinDays.length)
+          : undefined;
+
+        const saveSnapshot = () => {
+          const snap = {
+            id: `wk-${startKey}-${endKey}`,
+            weekLabel: `${weekRangeLabel}, ${endDate.getFullYear()}`,
+            startDateKey: startKey,
+            endDateKey: endKey,
+            savedAt: new Date().toISOString(),
+            avgWeightKg: selAvgWeight,
+            weeklyDeltaKg: selDelta ?? undefined,
+            adherencePct: selAdherence,
+            workouts: selWorkouts.length,
+            strengthWorkouts: selStrength,
+            alcoholFreeDays: 7 - selAlcDays.size,
+            avgWaterML: selAvgWater,
+            avgProteinG: selAvgProtein,
+          };
+          updateState((prev) => ({
+            ...prev,
+            weeklySnapshots: [snap, ...(prev.weeklySnapshots ?? []).filter((s) => s.id !== snap.id)],
+          }));
+          setShareMsg(`Saved "${weekRangeLabel}" to Weekly Log!`);
+        };
+
+        return (
+          <div className="col" style={{ gap: 12 }}>
+            {/* Week Browser */}
+            <div className="card row between" style={{ padding: '8px 12px' }}>
+              <button
+                className="btn btn-sm"
+                style={{ padding: '5px 8px' }}
+                disabled={weekOffset <= -26}
+                onClick={() => setWeekOffset((w) => Math.max(-26, w - 1))}
+                aria-label="Previous week"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <div className="col" style={{ alignItems: 'center', gap: 1 }}>
+                <strong style={{ fontSize: 13.5 }}>{weekRangeLabel}</strong>
+                <span className="small muted">
+                  {weekOffset === 0 ? 'Current 7 Days' : `${Math.abs(weekOffset)} week${Math.abs(weekOffset) === 1 ? '' : 's'} ago`}
                 </span>
               </div>
-              <div className="tile">
-                <span className="tile-label">Total Lost</span>
-                <span className="tile-value">{formatWeight(lostKg, state.weightUnit)}</span>
+              <button
+                className="btn btn-sm"
+                style={{ padding: '5px 8px' }}
+                disabled={weekOffset >= 0}
+                onClick={() => setWeekOffset((w) => Math.min(0, w + 1))}
+                aria-label="Next week"
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
+
+            <div className="summary-gradient col" style={{ gap: 12 }}>
+              <div className="row between">
+                <div className="row" style={{ gap: 6 }}>
+                  <img src="./icon-192.png" alt="HealthTrack" width={20} height={20} style={{ borderRadius: 5 }} />
+                  <strong style={{ color: 'var(--accent)' }}>HealthTrack</strong>
+                </div>
+                <span className="small muted">{weekRangeLabel}</span>
               </div>
-              <div className="tile">
-                <span className="tile-label">Adherence</span>
-                <span className="tile-value">{Math.round(avg7 * 100)}%</span>
-              </div>
-              <div className="tile">
-                <span className="tile-label">Workouts</span>
-                <span className="tile-value">{weekWorkouts.length} ({weekStrength} str)</span>
-              </div>
-              <div className="tile">
-                <span className="tile-label">Alcohol-Free</span>
-                <span className="tile-value">{7 - alcDays.size}/7 days</span>
-              </div>
-              <div className="tile">
-                <span className="tile-label">Avg Water</span>
-                <span className="tile-value">{avgWater} mL</span>
-              </div>
-              <div className="tile">
-                <span className="tile-label">Overall Streak</span>
-                <span className="tile-value">{overall.current} days</span>
+              <div style={{ fontSize: 22, fontWeight: 800 }}>Weekly Progress</div>
+              <div className="grid-2">
+                <div className="tile">
+                  <span className="tile-label">7-Day Avg Weight</span>
+                  <span className="tile-value">{selAvgWeight !== undefined ? formatWeight(selAvgWeight, state.weightUnit) : '—'}</span>
+                </div>
+                <div className="tile">
+                  <span className="tile-label">Weekly Change</span>
+                  <span className="tile-value">
+                    {selDelta !== null
+                      ? `${selDelta >= 0 ? '+' : ''}${toDisplayWeight(selDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}`
+                      : '—'}
+                  </span>
+                </div>
+                <div className="tile">
+                  <span className="tile-label">Total Lost</span>
+                  <span className="tile-value">{formatWeight(lostKg, state.weightUnit)}</span>
+                </div>
+                <div className="tile">
+                  <span className="tile-label">Adherence</span>
+                  <span className="tile-value">{selAdherence}%</span>
+                </div>
+                <div className="tile">
+                  <span className="tile-label">Workouts</span>
+                  <span className="tile-value">{selWorkouts.length} ({selStrength} str)</span>
+                </div>
+                <div className="tile">
+                  <span className="tile-label">Alcohol-Free</span>
+                  <span className="tile-value">{7 - selAlcDays.size}/7 days</span>
+                </div>
+                <div className="tile">
+                  <span className="tile-label">Avg Water</span>
+                  <span className="tile-value">{selAvgWater} mL</span>
+                </div>
+                <div className="tile">
+                  <span className="tile-label">Avg Protein</span>
+                  <span className="tile-value">{selAvgProtein !== undefined ? `${selAvgProtein} g` : '—'}</span>
+                </div>
               </div>
             </div>
+
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn btn-primary" style={{ flex: 1 }} onClick={saveSnapshot}>
+                <BookmarkPlus size={16} /> Save to Weekly Log
+              </button>
+              <button className="btn" style={{ flex: 1 }} onClick={shareSummary}>
+                <Share2 size={16} /> Share / Copy
+              </button>
+            </div>
+            {shareMsg && <div className="small" style={{ color: 'var(--green)', textAlign: 'center' }}>{shareMsg}</div>}
+
+            {/* Saved Weekly Log Archive */}
+            <div className="card col" style={{ gap: 8 }}>
+              <div className="row between">
+                <h2 style={{ margin: 0 }}>Saved Weekly Log</h2>
+                <span className="small muted">{(state.weeklySnapshots ?? []).length} saved</span>
+              </div>
+              <div className="small muted">
+                Use the arrows above to inspect any past week automatically from your history, or save a snapshot below to compare weeks side by side.
+              </div>
+              {(state.weeklySnapshots ?? []).length === 0 ? (
+                <div className="small muted" style={{ padding: '4px 0' }}>
+                  No saved snapshots yet — tap <strong>Save to Weekly Log</strong> at the end of each week.
+                </div>
+              ) : (
+                (state.weeklySnapshots ?? []).map((snap) => (
+                  <div
+                    key={snap.id}
+                    className="col"
+                    style={{
+                      gap: 4,
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    <div className="row between">
+                      <strong style={{ fontSize: 13.5 }}>{snap.weekLabel}</strong>
+                      <button
+                        className="btn-ghost"
+                        style={{ padding: 2 }}
+                        onClick={() =>
+                          updateState((prev) => ({
+                            ...prev,
+                            weeklySnapshots: (prev.weeklySnapshots ?? []).filter((s) => s.id !== snap.id),
+                          }))
+                        }
+                        aria-label="Delete snapshot"
+                      >
+                        <Trash2 size={14} color="var(--muted)" />
+                      </button>
+                    </div>
+                    <div className="small muted" style={{ lineHeight: 1.45 }}>
+                      Avg:{' '}
+                      <strong style={{ color: 'var(--text)' }}>
+                        {snap.avgWeightKg !== undefined ? formatWeight(snap.avgWeightKg, state.weightUnit) : '—'}
+                      </strong>
+                      {snap.weeklyDeltaKg !== undefined && (
+                        <>
+                          {' '}
+                          ({snap.weeklyDeltaKg >= 0 ? '+' : ''}
+                          {toDisplayWeight(snap.weeklyDeltaKg, state.weightUnit).toFixed(2)} {state.weightUnit})
+                        </>
+                      )}{' '}
+                      · Adherence <strong style={{ color: 'var(--accent)' }}>{snap.adherencePct}%</strong> ·{' '}
+                      {snap.workouts} workouts · {snap.alcoholFreeDays}/7 AF · {snap.avgWaterML} mL/d
+                      {snap.avgProteinG !== undefined ? ` · ${snap.avgProteinG}g P` : ''}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
-          <button className="btn btn-primary" onClick={shareSummary}>
-            <Share2 size={16} /> Share / Copy Weekly Summary
-          </button>
-          {shareMsg && <div className="small" style={{ color: 'var(--green)', textAlign: 'center' }}>{shareMsg}</div>}
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

@@ -319,6 +319,7 @@ export function createInitialState(): AppState {
     dailyCheckIns: {},
     currentBook: '',
     readingLogs: {},
+    weeklySnapshots: [],
     wearables: [],
   };
 }

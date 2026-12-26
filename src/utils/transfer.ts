@@ -68,6 +68,7 @@ export function loadState(): AppState {
       dailyCheckIns: parsed.dailyCheckIns ?? {},
       currentBook: parsed.currentBook ?? '',
       readingLogs: parsed.readingLogs ?? {},
+      weeklySnapshots: parsed.weeklySnapshots ?? [],
       lastBackupAt: parsed.lastBackupAt,
       backupDismissedUntil: parsed.backupDismissedUntil,
       wearables: parsed.wearables ?? [],

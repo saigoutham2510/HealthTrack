@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Sun, Dumbbell, UtensilsCrossed, Droplets, TrendingUp, Settings } from 'lucide-react';
 import type { AppState } from './types';
 import { loadState, saveState } from './utils/transfer';
 import { formatMinutes, isScheduledOn } from './utils/analytics';
 import { TodayTab } from './components/TodayTab';
-import { WorkoutsTab } from './components/WorkoutsTab';
-import { RecipesTab } from './components/RecipesTab';
-import { DrinksTab } from './components/DrinksTab';
-import { ProgressTab } from './components/ProgressTab';
-import { SettingsModal } from './components/SettingsModal';
+
+const WorkoutsTab = lazy(() => import('./components/WorkoutsTab').then((m) => ({ default: m.WorkoutsTab })));
+const RecipesTab = lazy(() => import('./components/RecipesTab').then((m) => ({ default: m.RecipesTab })));
+const DrinksTab = lazy(() => import('./components/DrinksTab').then((m) => ({ default: m.DrinksTab })));
+const ProgressTab = lazy(() => import('./components/ProgressTab').then((m) => ({ default: m.ProgressTab })));
+const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
 
 type Tab = 'today' | 'workouts' | 'recipes' | 'drinks' | 'progress';
 
@@ -93,11 +94,13 @@ export default function App() {
       </header>
 
       <main>
-        {tab === 'today' && <TodayTab state={state} updateState={updateState} />}
-        {tab === 'workouts' && <WorkoutsTab state={state} updateState={updateState} />}
-        {tab === 'recipes' && <RecipesTab state={state} updateState={updateState} />}
-        {tab === 'drinks' && <DrinksTab state={state} updateState={updateState} />}
-        {tab === 'progress' && <ProgressTab state={state} updateState={updateState} />}
+        <Suspense fallback={<div className="content"><div className="card muted">Loading…</div></div>}>
+          {tab === 'today' && <TodayTab state={state} updateState={updateState} />}
+          {tab === 'workouts' && <WorkoutsTab state={state} updateState={updateState} />}
+          {tab === 'recipes' && <RecipesTab state={state} updateState={updateState} />}
+          {tab === 'drinks' && <DrinksTab state={state} updateState={updateState} />}
+          {tab === 'progress' && <ProgressTab state={state} updateState={updateState} />}
+        </Suspense>
       </main>
 
       <nav className="tab-bar" aria-label="Main navigation">
@@ -119,11 +122,13 @@ export default function App() {
       </nav>
 
       {showSettings && (
-        <SettingsModal
-          state={state}
-          updateState={updateState}
-          onClose={() => setShowSettings(false)}
-        />
+        <Suspense fallback={null}>
+          <SettingsModal
+            state={state}
+            updateState={updateState}
+            onClose={() => setShowSettings(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

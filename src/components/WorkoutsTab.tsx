@@ -358,19 +358,24 @@ export function WorkoutsTab({ state, updateState }: Props) {
           </button>
         </div>
         <div className="col" style={{ gap: 6 }}>
-          <span className="small muted">Equipment I have (tap to toggle — plan auto-updates):</span>
-          <div className="row wrap" style={{ gap: 6 }}>
+          <div className="row between" style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, letterSpacing: '0.04em' }}>
+            <span>EQUIPMENT I HAVE</span>
+            <span>{ownedSet.size} selected</span>
+          </div>
+          <div className="gear-grid">
             {EQUIPMENT_META.filter((m) => state.workoutLocation === 'gym' || m.id !== 'machines').map((item) => {
               const active = ownedSet.has(item.id);
               return (
                 <button
                   key={item.id}
-                  className={`chip ${active ? 'active' : ''}`}
+                  className={`gear-chip ${active ? 'active' : ''}`}
                   onClick={() => toggleGear(item.id)}
                   disabled={item.id === 'bodyweight'}
                 >
-                  {active ? '✓ ' : ''}
-                  {item.label}
+                  <span className="gear-chip-dot">{active ? '✓' : ''}</span>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {item.label}
+                  </span>
                 </button>
               );
             })}

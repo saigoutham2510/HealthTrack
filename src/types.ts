@@ -193,6 +193,22 @@ export interface DailyCheckIn {
   note?: string;
 }
 
+export interface WeeklySnapshot {
+  id: string;
+  weekLabel: string; // e.g. "Dec 20 – Dec 26, 2026"
+  startDateKey: string;
+  endDateKey: string;
+  savedAt: string;
+  avgWeightKg?: number;
+  weeklyDeltaKg?: number;
+  adherencePct: number;
+  workouts: number;
+  strengthWorkouts: number;
+  alcoholFreeDays: number;
+  avgWaterML: number;
+  avgProteinG?: number;
+}
+
 export interface AppState {
   version: number;
   theme: AppTheme;
@@ -219,6 +235,7 @@ export interface AppState {
   dailyCheckIns: Record<string, DailyCheckIn>; // key: dateKey
   currentBook: string;
   readingLogs: Record<string, { minutes: number; book: string }>; // key: dateKey
+  weeklySnapshots: WeeklySnapshot[];
   lastBackupAt?: string; // ISO
   backupDismissedUntil?: string; // YYYY-MM-DD
   wearables: WearableMetric[];
