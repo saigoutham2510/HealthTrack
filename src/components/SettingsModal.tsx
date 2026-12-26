@@ -4,6 +4,7 @@ import type { AppState, AppTheme, DietPreference, HabitBlock, Sex } from '../typ
 import { defaultHabits, createInitialState } from '../data/seed';
 import { formatMinutes, toDisplayWeight, fromDisplayWeight } from '../utils/analytics';
 import { exportCSVBundle, exportJSONBackup, exportRoutineICS, exportAllCSV, parseWeightCSV } from '../utils/transfer';
+import { version as appVersion } from '../../package.json';
 
 interface Props {
   state: AppState;
@@ -418,6 +419,12 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
           >
             Reset All Data
           </button>
+        </div>
+
+        {/* Version */}
+        <div className="row between small muted" style={{ marginTop: 16, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+          <span>HealthTrack</span>
+          <span>v{appVersion}</span>
         </div>
       </div>
     </div>
