@@ -765,15 +765,15 @@ export function ProgressTab({ state, updateState }: Props) {
             const steps =
               period === 'AM'
                 ? [
-                    { name: SKINCARE_AM[0], wait: 'Next step in 30–60 sec (pat lightly damp)' },
-                    { name: SKINCARE_AM[1], wait: 'Wait 2–3 min before SPF' },
-                    { name: SKINCARE_AM[2], wait: 'Wait 10–15 min before direct sun' },
-                    { name: SKINCARE_AM_OPTIONAL, wait: 'Apply on dry skin · wait 1–2 min before moisturizer' },
+                    { name: SKINCARE_AM[0], wait: 'No wait (0–30 sec) · apply moisturizer while lightly damp' },
+                    { name: SKINCARE_AM[1], wait: 'Wait 1–2 min to absorb before SPF' },
+                    { name: SKINCARE_AM[2], wait: 'Apply ~15 min before going outdoors' },
+                    { name: SKINCARE_AM_OPTIONAL, wait: 'Wait 30–60 sec until dry to the touch' },
                   ]
                 : [
-                    { name: SKINCARE_PM[0], wait: 'Wait 5–10 min until fully dry before treatment' },
-                    { name: SKINCARE_PM[1], wait: 'Wait 2–5 min to absorb before moisturizer' },
-                    { name: SKINCARE_PM[2], wait: 'Wait 5 min before laying face on pillow' },
+                    { name: SKINCARE_PM[0], wait: 'Niacinamide: right away · Retinol: wait 1–2 min till dry' },
+                    { name: SKINCARE_PM[1], wait: 'Wait 1–2 min to settle before moisturizer' },
+                    { name: SKINCARE_PM[2], wait: 'Wait 1–2 min to absorb before bed' },
                   ];
             const doneSet = new Set(state.skincare[`${todayKey}|${period}`]?.completedSteps ?? []);
             const complete = required.every((s) => doneSet.has(s));

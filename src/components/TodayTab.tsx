@@ -737,15 +737,15 @@ export function TodayTab({ state, updateState }: Props) {
                       const steps =
                         period === 'AM'
                           ? [
-                              { name: SKINCARE_AM[0], hint: 'Gentle cleanser · 30s lukewarm rinse, pat lightly damp', wait: 'Next step in 30–60 sec' },
-                              { name: SKINCARE_AM[1], hint: 'Lightweight oil-free moisturizer on slightly damp skin', wait: 'Wait 2–3 min before SPF' },
-                              { name: SKINCARE_AM[2], hint: 'Broad-spectrum SPF 30+ · 2 finger lengths', wait: 'Wait 10–15 min before sun' },
-                              { name: SKINCARE_AM_OPTIONAL, hint: 'If used, apply after cleanse on dry skin before moisturizer', wait: 'Wait 1–2 min before next step' },
+                              { name: SKINCARE_AM[0], hint: 'Gentle cleanser · 30s lukewarm rinse, pat lightly damp', wait: 'No wait (0–30 sec) · apply moisturizer while lightly damp' },
+                              { name: SKINCARE_AM[1], hint: 'Lightweight oil-free moisturizer', wait: 'Wait 1–2 min to absorb before SPF' },
+                              { name: SKINCARE_AM[2], hint: 'Broad-spectrum SPF 30+ · 2 finger lengths', wait: 'Apply ~15 min before going outdoors' },
+                              { name: SKINCARE_AM_OPTIONAL, hint: 'If used, apply after cleanse before moisturizer', wait: 'Wait 30–60 sec until dry to the touch' },
                             ]
                           : [
-                              { name: SKINCARE_PM[0], hint: 'Wash off sunscreen, sweat & oil thoroughly, pat dry', wait: 'Wait 5–10 min (dry skin) before treatment' },
-                              { name: SKINCARE_PM[1], hint: 'Pea-sized retinoid or niacinamide on fully dry skin', wait: 'Wait 2–5 min before moisturizer' },
-                              { name: SKINCARE_PM[2], hint: 'Barrier-repair night moisturizer to lock in hydration', wait: 'Wait 5 min before pillow' },
+                              { name: SKINCARE_PM[0], hint: 'Wash off sunscreen, sweat & oil thoroughly, pat dry', wait: 'Niacinamide: right away · Retinol: wait 1–2 min till dry' },
+                              { name: SKINCARE_PM[1], hint: 'Pea-sized retinoid or niacinamide', wait: 'Wait 1–2 min to settle before moisturizer' },
+                              { name: SKINCARE_PM[2], hint: 'Barrier-repair night moisturizer to lock in hydration', wait: 'Wait 1–2 min to absorb before bed' },
                             ];
                       const skinKey = `${todayKey}|${period}`;
                       const doneSet = new Set(state.skincare[skinKey]?.completedSteps ?? []);
