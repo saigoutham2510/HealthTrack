@@ -1106,7 +1106,7 @@ export function TodayTab({ state, updateState }: Props) {
 
             <div
               ref={bmiContainerRef}
-              style={{ height: 200, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)' }}
+              style={{ height: 200, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', touchAction: 'none' }}
               onPointerDown={startBmiDrag}
             >
               {(() => {
