@@ -279,6 +279,16 @@ export function ProgressTab({ state, updateState }: Props) {
       .map((p, i) => `${i === 0 ? 'M' : 'L'}${xForTs(p.ts).toFixed(1)},${yFor(toDisplayWeight(p.rollingAvg, state.weightUnit)).toFixed(1)}`)
       .join(' ');
 
+    // Target-pace reference line from first plotted weight across the visible window
+    const midPaceKgPerDay = ((state.profile.paceMinKgPerWeek + state.profile.paceMaxKgPerWeek) / 2) / 7;
+    const firstPt = plotted[0];
+    const endDays = Math.max(0, (maxTs - firstPt.ts) / 86400_000);
+    const projectedEndKg = Math.max(state.profile.targetWeightKg, firstPt.kg - midPaceKgPerDay * endDays);
+    const paceX1 = xForTs(firstPt.ts);
+    const paceY1 = yFor(toDisplayWeight(firstPt.kg, state.weightUnit));
+    const paceX2 = xForTs(maxTs);
+    const paceY2 = yFor(toDisplayWeight(projectedEndKg, state.weightUnit));
+
     // Show every day when <= 8 days, otherwise 5 evenly spaced calendar dates
     const tickKeys: string[] =
       dayKeys.length <= 8
@@ -316,7 +326,21 @@ export function ProgressTab({ state, updateState }: Props) {
             {state.weightUnit}
           </text>
 
-          {/* Target line */}
+          {/* Target-pace reference trendline */}
+          {endDays >= 1 && (
+            <line
+              x1={paceX1}
+              y1={paceY1}
+              x2={paceX2}
+              y2={Math.min(H - padB, Math.max(padT, paceY2))}
+              stroke="var(--green)"
+              strokeWidth="1.5"
+              strokeDasharray="4 4"
+              opacity="0.75"
+            />
+          )}
+
+          {/* Target weight line */}
           {targetDisp >= minY && targetDisp <= maxY && (
             <line x1={padL} x2={W - padR} y1={yFor(targetDisp)} y2={yFor(targetDisp)} stroke="var(--green)" strokeDasharray="4 4" />
           )}
@@ -402,11 +426,99 @@ export function ProgressTab({ state, updateState }: Props) {
               </div>
             </div>
             {renderWeightChart()}
-            <div className="row small muted" style={{ gap: 14 }}>
+            <div className="row small muted" style={{ gap: 12, flexWrap: 'wrap' }}>
               <span>● Daily weight</span>
               <span style={{ color: 'var(--accent)', fontWeight: 600 }}>━ 7-Day Rolling Avg</span>
+              <span style={{ color: 'var(--green)', fontWeight: 600 }}>╌ Target pace</span>
             </div>
           </div>
+
+          {/* Smart Weekly Insights & Milestone ETA */}
+          {(() => {
+            const last7Keys = lastNDays(7).map((d) => dateKeyFor(d, tz));
+            const last7Set = new Set(last7Keys);
+            const avgWaterL =
+              state.drinks
+                .filter((d) => last7Set.has(dateKeyFor(new Date(d.date), tz)) && (d.type === 'water' || d.type === 'electrolytes'))
+                .reduce((s, d) => s + d.volumeML * d.count, 0) / 7000;
+            const proteinDays = last7Keys
+              .map((k) => (state.mealLogs?.[k] ?? []).reduce((s, m) => s + m.proteinG, 0))
+              .filter((g) => g > 0);
+            const avgProteinG = proteinDays.length ? Math.round(proteinDays.reduce((a, b) => a + b, 0) / proteinDays.length) : null;
+            const sleepDays = last7Keys
+              .map((k) => state.dailyCheckIns?.[k]?.sleepHours)
+              .filter((h): h is number => typeof h === 'number' && h > 0);
+            const avgSleepH = sleepDays.length ? sleepDays.reduce((a, b) => a + b, 0) / sleepDays.length : null;
+
+            const plannedPace = (state.profile.paceMinKgPerWeek + state.profile.paceMaxKgPerWeek) / 2;
+            const observedLossPerWk = wkDelta !== null && wkDelta < -0.15 ? Math.abs(wkDelta) : null;
+            const etaPace = observedLossPerWk ?? plannedPace;
+            const etaSource = observedLossPerWk ? `at your ${observedLossPerWk.toFixed(2)} kg/wk pace` : `at target ${plannedPace.toFixed(2)} kg/wk pace`;
+
+            const target = state.profile.targetWeightKg;
+            const m5 = startKg * 0.95;
+            const m10 = startKg * 0.9;
+            const nextMilestoneKg = curKg > m5 ? m5 : curKg > m10 ? m10 : target;
+            const nextMilestoneLabel = curKg > m5 ? '5% Milestone' : curKg > m10 ? '10% Milestone' : 'Target Weight';
+            const kgToNext = Math.max(0, curKg - nextMilestoneKg);
+            const weeksToNext = etaPace > 0 ? kgToNext / etaPace : 0;
+            const etaDate = new Date(Date.now() + weeksToNext * 7 * 86400_000);
+            const etaText =
+              kgToNext <= 0.1
+                ? 'Reached!'
+                : etaDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+            const paceHeadline =
+              wkDelta === null
+                ? 'Log morning weights for 7+ days to unlock your personal pace trend.'
+                : wkDelta <= -state.profile.paceMinKgPerWeek && wkDelta >= -state.profile.paceMaxKgPerWeek
+                  ? `Right in your sweet spot (${Math.abs(wkDelta).toFixed(2)} kg/wk lost — matches 0.5–1.0 kg/wk target).`
+                  : wkDelta < -state.profile.paceMaxKgPerWeek
+                    ? `Losing faster than 1.0 kg/wk (${Math.abs(wkDelta).toFixed(2)} kg/wk) — keep protein high to protect muscle.`
+                    : wkDelta < 0
+                      ? `Steady downward trend (${Math.abs(wkDelta).toFixed(2)} kg/wk). Keep hitting steps, water & protein.`
+                      : `Scale up +${wkDelta.toFixed(2)} kg vs. last week — check sleep, salt, and liquid calories.`;
+
+            return (
+              <div className="card col" style={{ gap: 8 }}>
+                <div className="row between">
+                  <h2 style={{ margin: 0 }}>Weekly Insights &amp; ETA</h2>
+                  <span className="pill" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                    Local Math
+                  </span>
+                </div>
+                <div className="small" style={{ lineHeight: 1.45 }}>{paceHeadline}</div>
+                <div className="grid-2">
+                  <div className="tile">
+                    <span className="tile-label">{nextMilestoneLabel} ETA</span>
+                    <span className="tile-value" style={{ fontSize: 15, color: 'var(--green)' }}>{etaText}</span>
+                    <span className="tile-sub">{formatWeight(nextMilestoneKg, state.weightUnit)} · {etaSource}</span>
+                  </div>
+                  <div className="tile">
+                    <span className="tile-label">7-Day Avg Water</span>
+                    <span className="tile-value" style={{ fontSize: 15 }}>{avgWaterL.toFixed(1)} L/d</span>
+                    <span className="tile-sub">Goal {(state.waterGoalML / 1000).toFixed(1)} L · AF streak {alcStreak.current}d</span>
+                  </div>
+                  <div className="tile">
+                    <span className="tile-label">7-Day Avg Protein</span>
+                    <span className="tile-value" style={{ fontSize: 15 }}>
+                      {avgProteinG !== null ? `${avgProteinG} g/d` : '—'}
+                    </span>
+                    <span className="tile-sub">
+                      Floor {Math.round(state.profile.targetWeightKg * state.profile.proteinMinGPerKg)} g/d
+                    </span>
+                  </div>
+                  <div className="tile">
+                    <span className="tile-label">7-Day Avg Sleep</span>
+                    <span className="tile-value" style={{ fontSize: 15 }}>
+                      {avgSleepH !== null ? `${avgSleepH.toFixed(1)} h` : '—'}
+                    </span>
+                    <span className="tile-sub">Target 7–8 h / night</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Milestones */}
           <div className="card col" style={{ gap: 8 }}>

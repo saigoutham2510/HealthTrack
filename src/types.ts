@@ -172,6 +172,25 @@ export interface MealPlanDay {
   dinner?: string;
 }
 
+export interface MealLogEntry {
+  id: string;
+  dateKey: string; // YYYY-MM-DD
+  meal: MealType;
+  title: string;
+  proteinG: number;
+  kcal: number;
+  recipeId?: string;
+}
+
+export type EnergyLevel = 'low' | 'medium' | 'high';
+
+export interface DailyCheckIn {
+  dateKey: string; // YYYY-MM-DD
+  sleepHours?: number;
+  energy?: EnergyLevel;
+  note?: string;
+}
+
 export interface AppState {
   version: number;
   theme: AppTheme;
@@ -194,5 +213,9 @@ export interface AppState {
   measurements: BodyMeasurement[];
   customRecipes: Recipe[];
   mealPlan: MealPlanDay[];
+  mealLogs: Record<string, MealLogEntry[]>; // key: dateKey
+  dailyCheckIns: Record<string, DailyCheckIn>; // key: dateKey
+  lastBackupAt?: string; // ISO
+  backupDismissedUntil?: string; // YYYY-MM-DD
   wearables: WearableMetric[];
 }

@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { X, Download, Upload, Bell, RotateCcw, Plus, Trash2 } from 'lucide-react';
+import { X, Download, Upload, Bell, RotateCcw, Plus, Trash2, Calendar } from 'lucide-react';
 import type { AppState, AppTheme, DietPreference, HabitBlock, Sex } from '../types';
 import { defaultHabits } from '../data/seed';
 import { formatMinutes } from '../utils/analytics';
-import { exportCSVBundle, exportJSONBackup, parseWeightCSV } from '../utils/transfer';
+import { exportCSVBundle, exportJSONBackup, exportRoutineICS, parseWeightCSV } from '../utils/transfer';
 
 interface Props {
   state: AppState;
@@ -204,7 +204,7 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
 
         {/* Notifications */}
         <div className="card col" style={{ gap: 8 }}>
-          <h3 style={{ margin: 0 }}>Local Reminders</h3>
+          <h3 style={{ margin: 0 }}>Local Reminders &amp; iPhone Alerts</h3>
           <label className="row small">
             <input
               type="checkbox"
@@ -216,6 +216,18 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
           <button className="btn btn-sm" onClick={requestNotifs}>
             <Bell size={14} /> Enable Browser / iOS PWA Notifications ({notifStatus})
           </button>
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              exportRoutineICS(state);
+              setMsg('Downloaded HealthTrack-Routine.ics — tap it to add all 5-min-before alerts to iPhone Calendar.');
+            }}
+          >
+            <Calendar size={14} /> Add Routine to iPhone Calendar (.ics)
+          </button>
+          <div className="small muted">
+            Best for iPhone lock-screen alerts: adds every active routine block (M/W/F Strength, T/T/S Recovery, 4 L Water, Meals &amp; Skincare) to Apple Calendar with 5-min-before notifications.
+          </div>
         </div>
 
         {/* Routine Editor */}
@@ -262,8 +274,23 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
 
         {/* Backup & Export */}
         <div className="card col" style={{ gap: 8 }}>
-          <h3 style={{ margin: 0 }}>Backup, Export &amp; Import (100% Local)</h3>
-          <button className="btn btn-primary" onClick={() => exportJSONBackup(state)}>
+          <div className="row between">
+            <h3 style={{ margin: 0 }}>Backup, Export &amp; Import</h3>
+            <span className="small muted">
+              {state.lastBackupAt
+                ? `Saved ${new Date(state.lastBackupAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                : 'Not backed up yet'}
+            </span>
+          </div>
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              const nowIso = new Date().toISOString();
+              exportJSONBackup({ ...state, lastBackupAt: nowIso });
+              updateState((p) => ({ ...p, lastBackupAt: nowIso, backupDismissedUntil: undefined }));
+              setMsg('Exported JSON backup!');
+            }}
+          >
             <Download size={15} /> Export Full JSON Backup
           </button>
           <div className="row wrap">

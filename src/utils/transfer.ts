@@ -34,7 +34,7 @@ export function loadState(): AppState {
     const migrated: AppState = {
       ...base,
       ...parsed,
-      version: 4,
+      version: 5,
       waterGoalML,
       profile: { ...base.profile, ...(parsed.profile ?? {}) },
       habits,
@@ -51,9 +51,13 @@ export function loadState(): AppState {
       strengthPlan: parsed.strengthPlan?.length ? parsed.strengthPlan : base.strengthPlan,
       recoveryPlan: parsed.recoveryPlan?.length ? parsed.recoveryPlan : base.recoveryPlan,
       mealPlan: parsed.mealPlan ?? [],
+      mealLogs: parsed.mealLogs ?? {},
+      dailyCheckIns: parsed.dailyCheckIns ?? {},
+      lastBackupAt: parsed.lastBackupAt,
+      backupDismissedUntil: parsed.backupDismissedUntil,
       wearables: parsed.wearables ?? [],
     };
-    if ((parsed.version ?? 1) < 4) saveState(migrated);
+    if ((parsed.version ?? 1) < 5) saveState(migrated);
     return migrated;
   } catch {
     return createInitialState();
@@ -95,6 +99,66 @@ export function toCSV(headers: string[], rows: (string | number | boolean)[][]):
 export function exportJSONBackup(state: AppState): void {
   const today = dateKeyFor(new Date());
   downloadFile(`HealthTrack-Backup-${today}.json`, JSON.stringify(state, null, 2), 'application/json');
+}
+
+function icsEscape(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+}
+
+/**
+ * Generates an RFC 5545 .ics calendar file for all active routine blocks with 5-minute-before iOS alerts.
+ */
+export function exportRoutineICS(state: AppState): void {
+  const now = new Date();
+  const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const dayNames = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const fmtLocalTime = (mins: number) => `${pad2(Math.floor(mins / 60))}${pad2(mins % 60)}00`;
+
+  const lines: string[] = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//HealthTrack//Daily Routine//EN',
+    'CALSCALE:GREGORIAN',
+    'X-WR-CALNAME:HealthTrack Routine',
+  ];
+
+  const active = state.habits
+    .filter((h) => h.isActive && h.notify && !h.isGuardrail)
+    .sort((a, b) => a.startMinutes - b.startMinutes);
+
+  for (const h of active) {
+    const startMins = Math.max(0, Math.min(23 * 60 + 55, h.startMinutes));
+    const endMins = Math.max(startMins + 10, Math.min(23 * 60 + 59, h.endMinutes));
+    const rrule =
+      h.weekdays.length === 0
+        ? 'RRULE:FREQ=DAILY'
+        : `RRULE:FREQ=WEEKLY;BYDAY=${h.weekdays.map((w) => dayNames[w]).filter(Boolean).join(',')}`;
+
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:healthtrack-${h.id}@local`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${y}${m}${d}T${fmtLocalTime(startMins)}`,
+      `DTEND:${y}${m}${d}T${fmtLocalTime(endMins)}`,
+      rrule,
+      `SUMMARY:${icsEscape(h.title)}`,
+      `DESCRIPTION:${icsEscape(h.details)}`,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${icsEscape(`In 5 min: ${h.title}`)}`,
+      'TRIGGER:-PT5M',
+      'END:VALARM',
+      'END:VEVENT'
+    );
+  }
+
+  lines.push('END:VCALENDAR');
+  downloadFile('HealthTrack-Routine.ics', lines.join('\r\n'), 'text/calendar;charset=utf-8');
 }
 
 export function exportCSVBundle(state: AppState, kind: 'weights' | 'habits' | 'drinks' | 'workouts' | 'measurements'): void {

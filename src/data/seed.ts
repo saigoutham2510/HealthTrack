@@ -247,7 +247,7 @@ export function createInitialState(): AppState {
   yesterday.setHours(7, 30, 0, 0);
 
   return {
-    version: 4,
+    version: 5,
     theme: 'system',
     weightUnit: 'kg',
     waterGoalML: 4000,
@@ -289,6 +289,8 @@ export function createInitialState(): AppState {
     measurements: [],
     customRecipes: [],
     mealPlan: [],
+    mealLogs: {},
+    dailyCheckIns: {},
     wearables: [],
   };
 }

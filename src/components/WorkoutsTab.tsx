@@ -40,6 +40,29 @@ interface DraftExercise {
   sets: { reps: number; loadKg: number; minutes: number; done: boolean }[];
 }
 
+function playRestChime(): void {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [880, 1175].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + i * 0.16 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.16);
+      osc.stop(ctx.currentTime + i * 0.16 + 0.2);
+    });
+  } catch {
+    // ignore audio restrictions
+  }
+}
+
 export function WorkoutsTab({ state, updateState }: Props) {
   const defaultDay: WorkoutDayType = [1, 3, 5].includes(new Date().getDay()) ? 'strength' : 'recovery';
   const [dayType, setDayType] = useState<WorkoutDayType>(defaultDay);
@@ -47,6 +70,7 @@ export function WorkoutsTab({ state, updateState }: Props) {
   const [libSearch, setLibSearch] = useState('');
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
   const [showTimer, setShowTimer] = useState(false);
+  const [autoRest, setAutoRest] = useState(true);
   const [timerSeconds, setTimerSeconds] = useState(state.defaultRestSeconds);
   const [timerLeft, setTimerLeft] = useState(state.defaultRestSeconds);
   const [timerRunning, setTimerRunning] = useState(false);
@@ -63,6 +87,7 @@ export function WorkoutsTab({ state, updateState }: Props) {
       setTimerLeft((prev) => {
         if (prev <= 1) {
           setTimerRunning(false);
+          playRestChime();
           if ('vibrate' in navigator) navigator.vibrate?.([200, 100, 200]);
           return 0;
         }
@@ -227,17 +252,92 @@ export function WorkoutsTab({ state, updateState }: Props) {
     setLogging(false);
   };
 
-  const startTimer = (sec: number) => {
+  const startTimer = (sec: number, openModal = true) => {
     setTimerSeconds(sec);
     setTimerLeft(sec);
     setTimerRunning(true);
-    setShowTimer(true);
+    if (openModal) setShowTimer(true);
   };
 
   const styles = Object.keys(STYLE_BLURB) as TrainingStyle[];
 
+  // Current week Mon..Sun split strip
+  const tz = activeTimeZone(state.profile);
+  const now = new Date();
+  const todayKey = dateKeyFor(now, tz);
+  const mondayOffset = (now.getDay() + 6) % 7; // Mon=0 .. Sun=6
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - mondayOffset + i, 12, 0, 0);
+    const key = dateKeyFor(d, tz);
+    const dow = d.getDay();
+    const expected: 'strength' | 'recovery' | 'rest' = [1, 3, 5].includes(dow)
+      ? 'strength'
+      : [2, 4, 6].includes(dow)
+        ? 'recovery'
+        : 'rest';
+    const loggedSession = state.workouts.find((w) => dateKeyFor(new Date(w.date), tz) === key);
+    const habitDone = state.habits.some(
+      (h) =>
+        (h.kind === 'strength' || h.kind === 'recovery') &&
+        state.habitLogs[`${h.id}|${key}`]?.status === 'done'
+    );
+    return {
+      key,
+      label: ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
+      expected,
+      done: Boolean(loggedSession || habitDone),
+      isToday: key === todayKey,
+    };
+  });
+  const weekDoneCount = weekDays.filter((d) => d.expected !== 'rest' && d.done).length;
+
   return (
     <div className="content">
+      {/* Weekly Workout Split Strip */}
+      <div className="card col" style={{ gap: 8 }}>
+        <div className="row between">
+          <strong style={{ fontSize: 14 }}>This Week&apos;s Split</strong>
+          <span className="small muted">{weekDoneCount} / 6 workouts done</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6 }}>
+          {weekDays.map((d) => (
+            <div
+              key={d.key}
+              className="col"
+              style={{
+                alignItems: 'center',
+                gap: 3,
+                padding: '6px 2px',
+                borderRadius: 10,
+                background: d.done
+                  ? 'var(--green-soft)'
+                  : d.isToday
+                    ? 'var(--accent-soft)'
+                    : 'var(--surface-2)',
+                border: d.isToday
+                  ? '1.5px solid var(--accent)'
+                  : d.done
+                    ? '1px solid var(--green)'
+                    : '1px solid var(--border)',
+              }}
+            >
+              <span style={{ fontSize: 11, fontWeight: 700, color: d.isToday ? 'var(--accent)' : 'var(--text)' }}>
+                {d.label}
+              </span>
+              <span
+                style={{
+                  fontSize: 9.5,
+                  fontWeight: 600,
+                  color: d.done ? 'var(--green)' : 'var(--muted)',
+                }}
+              >
+                {d.done ? '✓' : d.expected === 'strength' ? 'Str' : d.expected === 'recovery' ? 'Rec' : 'Rest'}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <div className="card col" style={{ gap: 10 }}>
         <div className="segmented" style={{ width: '100%' }}>
           <button
@@ -454,119 +554,192 @@ export function WorkoutsTab({ state, updateState }: Props) {
       </div>
 
       {/* Active Workout Logger Modal */}
-      {logging && (
-        <div className="modal-backdrop">
-          <div className="modal-sheet">
-            <div className="row between">
-              <h2 style={{ margin: 0 }}>{dayType === 'strength' ? 'Log Strength' : 'Log Recovery'}</h2>
-              <div className="row">
-                <button className="btn btn-sm" onClick={() => setLogging(false)}>
-                  Cancel
-                </button>
-                <button className="btn btn-primary btn-sm" onClick={finishWorkout}>
-                  Finish
-                </button>
+      {logging && (() => {
+        const totalSets = drafts.reduce((s, d) => s + d.sets.length, 0);
+        const doneSets = drafts.reduce((s, d) => s + d.sets.filter((x) => x.done).length, 0);
+        const setPct = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
+        return (
+          <div className="modal-backdrop">
+            <div className="modal-sheet">
+              <div className="row between">
+                <h2 style={{ margin: 0 }}>{dayType === 'strength' ? 'Guided Strength' : 'Guided Recovery'}</h2>
+                <div className="row" style={{ gap: 6 }}>
+                  <button
+                    className={`chip ${autoRest ? 'active' : ''}`}
+                    style={{ fontSize: 11, padding: '4px 8px' }}
+                    onClick={() => setAutoRest((v) => !v)}
+                    title="Auto-start rest timer when you check off a set"
+                  >
+                    <Timer size={12} /> Auto-Rest {autoRest ? 'ON' : 'OFF'}
+                  </button>
+                  <button className="btn btn-sm" onClick={() => setLogging(false)}>
+                    Cancel
+                  </button>
+                  <button className="btn btn-primary btn-sm" onClick={finishWorkout}>
+                    Finish
+                  </button>
+                </div>
               </div>
-            </div>
-            {drafts.map((d, dIdx) => (
-              <div key={d.exercise.id} className="card col" style={{ gap: 8 }}>
-                <strong>{d.exercise.name}</strong>
-                <span className="small" style={{ color: 'var(--accent)' }}>{d.suggestion}</span>
-                {d.sets.map((s, sIdx) => (
-                  <div key={sIdx} className="row between" style={{ gap: 6 }}>
-                    <span className="small muted" style={{ width: 22 }}>#{sIdx + 1}</span>
-                    {d.exercise.defaultMinutes > 0 ? (
-                      <input
-                        className="input"
-                        type="number"
-                        style={{ width: 90 }}
-                        value={s.minutes}
-                        onChange={(e) => {
-                          const v = Number(e.target.value) || 0;
-                          setDrafts((prev) =>
-                            prev.map((item, i) =>
-                              i === dIdx ? { ...item, sets: item.sets.map((st, j) => (j === sIdx ? { ...st, minutes: v } : st)) } : item
-                            )
-                          );
-                        }}
-                      />
-                    ) : (
-                      <>
-                        <input
-                          className="input"
-                          type="number"
-                          style={{ width: 72 }}
-                          value={s.reps}
-                          onChange={(e) => {
-                            const v = Number(e.target.value) || 0;
-                            setDrafts((prev) =>
-                              prev.map((item, i) =>
-                                i === dIdx ? { ...item, sets: item.sets.map((st, j) => (j === sIdx ? { ...st, reps: v } : st)) } : item
-                              )
-                            );
-                          }}
-                        />
-                        <span className="small muted">reps</span>
-                        <input
-                          className="input"
-                          type="number"
-                          step="0.5"
-                          style={{ width: 76 }}
-                          value={s.loadKg}
-                          onChange={(e) => {
-                            const v = Number(e.target.value) || 0;
-                            setDrafts((prev) =>
-                              prev.map((item, i) =>
-                                i === dIdx ? { ...item, sets: item.sets.map((st, j) => (j === sIdx ? { ...st, loadKg: v } : st)) } : item
-                              )
-                            );
-                          }}
-                        />
-                        <span className="small muted">kg</span>
-                      </>
+
+              {/* Sets Progress */}
+              <div className="col" style={{ gap: 4 }}>
+                <div className="row between small">
+                  <span className="muted">Session Progress</span>
+                  <strong>{doneSets} / {totalSets} sets ({setPct}%)</strong>
+                </div>
+                <div className="progress-track">
+                  <div className="progress-fill" style={{ width: `${setPct}%`, background: setPct === 100 ? 'var(--green)' : 'var(--accent)' }} />
+                </div>
+              </div>
+
+              {/* Inline Rest Countdown Banner */}
+              {(timerRunning || timerLeft === 0) && (
+                <div
+                  className="row between"
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: 12,
+                    background: timerLeft === 0 ? 'var(--green-soft)' : 'var(--accent-soft)',
+                    border: `1px solid ${timerLeft === 0 ? 'var(--green)' : 'var(--accent)'}`,
+                  }}
+                >
+                  <div className="row" style={{ gap: 8 }}>
+                    <Timer size={16} color={timerLeft === 0 ? 'var(--green)' : 'var(--accent)'} />
+                    <strong style={{ fontSize: 15, fontVariantNumeric: 'tabular-nums' }}>
+                      {timerLeft === 0
+                        ? 'Rest Done — Next Set!'
+                        : `Rest ${Math.floor(timerLeft / 60)}:${String(timerLeft % 60).padStart(2, '0')}`}
+                    </strong>
+                  </div>
+                  <div className="row" style={{ gap: 6 }}>
+                    {timerRunning && (
+                      <button
+                        className="btn btn-sm"
+                        style={{ padding: '4px 8px', fontSize: 11.5 }}
+                        onClick={() => setTimerLeft((t) => t + 15)}
+                      >
+                        +15s
+                      </button>
                     )}
                     <button
-                      className="btn-ghost"
+                      className="btn btn-sm"
+                      style={{ padding: '4px 8px', fontSize: 11.5 }}
                       onClick={() => {
-                        const nextDone = !s.done;
-                        setDrafts((prev) =>
-                          prev.map((item, i) =>
-                            i === dIdx ? { ...item, sets: item.sets.map((st, j) => (j === sIdx ? { ...st, done: nextDone } : st)) } : item
-                          )
-                        );
-                        if (nextDone) startTimer(state.defaultRestSeconds);
+                        setTimerRunning(false);
+                        setTimerLeft(state.defaultRestSeconds);
                       }}
                     >
-                      {s.done ? <CheckCircle2 size={22} color="var(--green)" /> : <Circle size={22} color="var(--muted)" />}
+                      {timerLeft === 0 ? 'OK' : 'Skip'}
                     </button>
                   </div>
-                ))}
-                <button
-                  className="btn btn-sm"
-                  onClick={() =>
-                    setDrafts((prev) =>
-                      prev.map((item, i) =>
-                        i === dIdx
-                          ? { ...item, sets: [...item.sets, { ...(item.sets[item.sets.length - 1] ?? { reps: 10, loadKg: 0, minutes: 0 }), done: false }] }
-                          : item
+                </div>
+              )}
+
+              {drafts.map((d, dIdx) => (
+                <div key={d.exercise.id} className="card col" style={{ gap: 8 }}>
+                  <div className="row between">
+                    <strong>{d.exercise.name}</strong>
+                    <span className="small muted">Rest {d.exercise.restSeconds || state.defaultRestSeconds}s</span>
+                  </div>
+                  <span className="small" style={{ color: 'var(--accent)' }}>{d.suggestion}</span>
+                  {d.sets.map((s, sIdx) => (
+                    <div key={sIdx} className="row between" style={{ gap: 6 }}>
+                      <span className="small muted" style={{ width: 22 }}>#{sIdx + 1}</span>
+                      {d.exercise.defaultMinutes > 0 ? (
+                        <input
+                          className="input"
+                          type="number"
+                          style={{ width: 90 }}
+                          value={s.minutes}
+                          onChange={(e) => {
+                            const v = Number(e.target.value) || 0;
+                            setDrafts((prev) =>
+                              prev.map((item, i) =>
+                                i === dIdx ? { ...item, sets: item.sets.map((st, j) => (j === sIdx ? { ...st, minutes: v } : st)) } : item
+                              )
+                            );
+                          }}
+                        />
+                      ) : (
+                        <>
+                          <input
+                            className="input"
+                            type="number"
+                            style={{ width: 72 }}
+                            value={s.reps}
+                            onChange={(e) => {
+                              const v = Number(e.target.value) || 0;
+                              setDrafts((prev) =>
+                                prev.map((item, i) =>
+                                  i === dIdx ? { ...item, sets: item.sets.map((st, j) => (j === sIdx ? { ...st, reps: v } : st)) } : item
+                                )
+                              );
+                            }}
+                          />
+                          <span className="small muted">reps</span>
+                          <input
+                            className="input"
+                            type="number"
+                            step="0.5"
+                            style={{ width: 76 }}
+                            value={s.loadKg}
+                            onChange={(e) => {
+                              const v = Number(e.target.value) || 0;
+                              setDrafts((prev) =>
+                                prev.map((item, i) =>
+                                  i === dIdx ? { ...item, sets: item.sets.map((st, j) => (j === sIdx ? { ...st, loadKg: v } : st)) } : item
+                                )
+                              );
+                            }}
+                          />
+                          <span className="small muted">kg</span>
+                        </>
+                      )}
+                      <button
+                        className="btn-ghost"
+                        onClick={() => {
+                          const nextDone = !s.done;
+                          setDrafts((prev) =>
+                            prev.map((item, i) =>
+                              i === dIdx ? { ...item, sets: item.sets.map((st, j) => (j === sIdx ? { ...st, done: nextDone } : st)) } : item
+                            )
+                          );
+                          if (nextDone && autoRest && d.exercise.defaultMinutes === 0) {
+                            startTimer(d.exercise.restSeconds || state.defaultRestSeconds, false);
+                          }
+                        }}
+                      >
+                        {s.done ? <CheckCircle2 size={22} color="var(--green)" /> : <Circle size={22} color="var(--muted)" />}
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    className="btn btn-sm"
+                    onClick={() =>
+                      setDrafts((prev) =>
+                        prev.map((item, i) =>
+                          i === dIdx
+                            ? { ...item, sets: [...item.sets, { ...(item.sets[item.sets.length - 1] ?? { reps: 10, loadKg: 0, minutes: 0 }), done: false }] }
+                            : item
+                        )
                       )
-                    )
-                  }
-                >
-                  <Plus size={14} /> Add Set
-                </button>
-              </div>
-            ))}
-            <textarea
-              className="input"
-              rows={2}
-              placeholder="Notes (RPE, energy, form cues)..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
+                    }
+                  >
+                    <Plus size={14} /> Add Set
+                  </button>
+                </div>
+              ))}
+              <textarea
+                className="input"
+                rows={2}
+                placeholder="Notes (RPE, energy, form cues)..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Rest Timer Sheet */}
       {showTimer && (

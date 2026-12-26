@@ -9,6 +9,8 @@ import {
   RotateCcw,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Bell,
   Video,
   Building2,
@@ -21,8 +23,21 @@ import {
   Footprints,
   Moon,
   Shield,
+  Zap,
+  Download,
+  Plus,
+  Trash2,
 } from 'lucide-react';
-import type { AppState, EquipmentTag, HabitBlock, HabitKind, HabitStatus, WorkoutLocation } from '../types';
+import type {
+  AppState,
+  EnergyLevel,
+  EquipmentTag,
+  HabitBlock,
+  HabitKind,
+  HabitStatus,
+  MealType,
+  WorkoutLocation,
+} from '../types';
 import {
   EQUIPMENT_META,
   GYM_GEAR,
@@ -34,6 +49,8 @@ import {
   dateKeyFor,
 } from '../data/seed';
 import { EXERCISES, exerciseVideoURL, shuffleWorkout, type Exercise } from '../data/exercises';
+import { RECIPES } from '../data/recipes';
+import { exportJSONBackup } from '../utils/transfer';
 import { PlateVisual } from './PlateVisual';
 import {
   bmiCategory,
@@ -56,10 +73,14 @@ interface Props {
 }
 
 export function TodayTab({ state, updateState }: Props) {
+  const [dayOffset, setDayOffset] = useState(0);
   const [weightInput, setWeightInput] = useState('');
   const [weightMsg, setWeightMsg] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [checklistFilter, setChecklistFilter] = useState<'all' | 'pending' | 'done'>('all');
+  const [customMealTitle, setCustomMealTitle] = useState('');
+  const [customMealProtein, setCustomMealProtein] = useState('');
+  const [customMealKcal, setCustomMealKcal] = useState('');
   const [bulkUndo, setBulkUndo] = useState<{
     label: string;
     habitLogs: AppState['habitLogs'];
@@ -69,7 +90,14 @@ export function TodayTab({ state, updateState }: Props) {
 
   const now = new Date();
   const tz = activeTimeZone(state.profile);
-  const todayKey = dateKeyFor(now, tz);
+  const realTodayKey = dateKeyFor(now, tz);
+  const isToday = dayOffset === 0;
+  const selectedDate = isToday
+    ? now
+    : new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 12, 0, 0);
+  const todayKey = isToday ? realTodayKey : dateKeyFor(selectedDate, tz);
+  const entryIso = () => (isToday ? new Date().toISOString() : selectedDate.toISOString());
+
   const nowMinutes = (() => {
     try {
       const parts = new Intl.DateTimeFormat('en-US', {
@@ -88,23 +116,45 @@ export function TodayTab({ state, updateState }: Props) {
   })();
 
   const todaysBlocks = state.habits
-    .filter((h) => isScheduledOn(h, now))
+    .filter((h) => isScheduledOn(h, selectedDate))
     .sort((a, b) => a.startMinutes - b.startMinutes);
 
   const doneCount = todaysBlocks.filter((h) => getHabitStatus(state, h.id, todayKey) === 'done').length;
   const skippedCount = todaysBlocks.filter((h) => getHabitStatus(state, h.id, todayKey) === 'skipped').length;
   const pendingCount = todaysBlocks.length - doneCount - skippedCount;
   const pendingAll = todaysBlocks.filter((h) => getHabitStatus(state, h.id, todayKey) === 'pending');
-  const pendingUntilNow = pendingAll.filter((h) => h.startMinutes <= nowMinutes);
+  const pendingUntilNow = isToday ? pendingAll.filter((h) => h.startMinutes <= nowMinutes) : [];
   const pct = todaysBlocks.length ? doneCount / todaysBlocks.length : 0;
   const streak = overallStreaks(state);
 
-  const nextUp = todaysBlocks.find(
-    (b) =>
-      !b.isGuardrail &&
-      b.endMinutes >= nowMinutes &&
-      getHabitStatus(state, b.id, todayKey) === 'pending'
-  );
+  const nextUp = isToday
+    ? todaysBlocks.find(
+        (b) =>
+          !b.isGuardrail &&
+          b.endMinutes >= nowMinutes &&
+          getHabitStatus(state, b.id, todayKey) === 'pending'
+      )
+    : undefined;
+
+  // Protein & Meal logs for selected date
+  const allRecipes = [...RECIPES, ...state.customRecipes];
+  const todayMeals = state.mealLogs?.[todayKey] ?? [];
+  const todayProteinG = todayMeals.reduce((s, m) => s + m.proteinG, 0);
+  const todayMealKcal = todayMeals.reduce((s, m) => s + m.kcal, 0);
+  const proteinFloorG = Math.max(80, Math.round(state.profile.targetWeightKg * state.profile.proteinMinGPerKg));
+  const proteinPct = Math.min(1, todayProteinG / proteinFloorG);
+
+  // Daily Sleep & Energy Check-in
+  const checkIn = state.dailyCheckIns?.[todayKey] ?? { dateKey: todayKey };
+
+  // Monthly local backup reminder (30+ days since last backup or start date)
+  const backupRefIso = state.lastBackupAt ?? `${state.profile.startDate}T00:00:00Z`;
+  const daysSinceBackup = Math.floor((Date.now() - Date.parse(backupRefIso)) / 86400000);
+  const showBackupBanner =
+    isToday &&
+    Number.isFinite(daysSinceBackup) &&
+    daysSinceBackup >= 30 &&
+    (!state.backupDismissedUntil || realTodayKey >= state.backupDismissedUntil);
 
   // Weight stats
   const sortedWeights = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
@@ -156,7 +206,7 @@ export function TodayTab({ state, updateState }: Props) {
 
   const markBlocksDone = (blocks: HabitBlock[], label: string) => {
     if (blocks.length === 0) return;
-    const nowIso = new Date().toISOString();
+    const nowIso = entryIso();
     setBulkUndo({
       label,
       habitLogs: state.habitLogs,
@@ -173,7 +223,7 @@ export function TodayTab({ state, updateState }: Props) {
           habitID: block.id,
           dateKey: todayKey,
           status: 'done',
-          updatedAt: nowIso,
+          updatedAt: new Date().toISOString(),
         };
         if (block.kind === 'water') {
           const drinkId = `water-${todayKey}-${block.id}`;
@@ -228,6 +278,7 @@ export function TodayTab({ state, updateState }: Props) {
 
   const setHabit = (block: HabitBlock, status: HabitStatus) => {
     setBulkUndo(null);
+    const ts = entryIso();
     updateState((prev) => {
       let nextDrinks = prev.drinks;
       const nextSkincare = { ...prev.skincare };
@@ -238,7 +289,7 @@ export function TodayTab({ state, updateState }: Props) {
             nextDrinks = [
               {
                 id: drinkId,
-                date: new Date().toISOString(),
+                date: ts,
                 type: 'water',
                 count: 1,
                 volumeML: 500,
@@ -288,6 +339,84 @@ export function TodayTab({ state, updateState }: Props) {
     });
   };
 
+  const logMeal = (
+    meal: MealType,
+    title: string,
+    proteinG: number,
+    kcal: number,
+    recipeId?: string,
+    habitBlockId?: string
+  ) => {
+    if (!title.trim()) return;
+    updateState((prev) => {
+      const existing = prev.mealLogs?.[todayKey] ?? [];
+      const nextLogs = {
+        ...(prev.mealLogs ?? {}),
+        [todayKey]: [
+          ...existing,
+          {
+            id: `meal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            dateKey: todayKey,
+            meal,
+            title: title.trim(),
+            proteinG: Math.max(0, Math.round(proteinG)),
+            kcal: Math.max(0, Math.round(kcal)),
+            recipeId,
+          },
+        ],
+      };
+      const nextHabitLogs = habitBlockId
+        ? {
+            ...prev.habitLogs,
+            [`${habitBlockId}|${todayKey}`]: {
+              habitID: habitBlockId,
+              dateKey: todayKey,
+              status: 'done' as HabitStatus,
+              updatedAt: new Date().toISOString(),
+            },
+          }
+        : prev.habitLogs;
+      return { ...prev, mealLogs: nextLogs, habitLogs: nextHabitLogs };
+    });
+  };
+
+  const removeMeal = (mealId: string) => {
+    updateState((prev) => {
+      const existing = prev.mealLogs?.[todayKey] ?? [];
+      return {
+        ...prev,
+        mealLogs: {
+          ...(prev.mealLogs ?? {}),
+          [todayKey]: existing.filter((m) => m.id !== mealId),
+        },
+      };
+    });
+  };
+
+  const updateCheckIn = (patch: Partial<{ sleepHours: number; energy: EnergyLevel; note: string }>) => {
+    updateState((prev) => {
+      const cur = prev.dailyCheckIns?.[todayKey] ?? { dateKey: todayKey };
+      return {
+        ...prev,
+        dailyCheckIns: {
+          ...(prev.dailyCheckIns ?? {}),
+          [todayKey]: { ...cur, ...patch, dateKey: todayKey },
+        },
+      };
+    });
+  };
+
+  const exportBackupNow = () => {
+    const nowIso = new Date().toISOString();
+    exportJSONBackup({ ...state, lastBackupAt: nowIso });
+    updateState((prev) => ({ ...prev, lastBackupAt: nowIso, backupDismissedUntil: undefined }));
+  };
+
+  const dismissBackupBanner = () => {
+    const plus7 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7, 12, 0, 0);
+    updateState((prev) => ({ ...prev, backupDismissedUntil: dateKeyFor(plus7, tz) }));
+  };
+
   const logWeight = () => {
     const val = Number(weightInput.replace(',', '.'));
     if (!Number.isFinite(val) || val <= 0) {
@@ -299,13 +428,14 @@ export function TodayTab({ state, updateState }: Props) {
       setWeightMsg('Weight looks out of range.');
       return;
     }
+    const ts = entryIso();
     updateState((prev) => {
       const rest = prev.weights.filter((w) => dateKeyFor(new Date(w.date), tz) !== todayKey);
       return {
         ...prev,
         weights: [
           ...rest,
-          { id: `w-${todayKey}`, date: new Date().toISOString(), weightKg: kg, note: '', source: 'manual' },
+          { id: `w-${todayKey}`, date: ts, weightKg: kg, note: '', source: 'manual' },
         ],
       };
     });
@@ -356,8 +486,80 @@ export function TodayTab({ state, updateState }: Props) {
 
   return (
     <div className="content">
-      {/* Header Completion Ring + Quick Hydration */}
+      {/* Monthly Local Backup Reminder */}
+      {showBackupBanner && (
+        <div
+          className="card col"
+          style={{
+            gap: 8,
+            background: 'var(--orange-soft)',
+            borderColor: 'var(--orange)',
+          }}
+        >
+          <div className="row between">
+            <strong style={{ fontSize: 13.5 }}>Monthly Backup Reminder</strong>
+            <button className="btn btn-sm" style={{ padding: '3px 8px', fontSize: 11 }} onClick={dismissBackupBanner}>
+              Later (7d)
+            </button>
+          </div>
+          <div className="small muted">
+            Your data lives 100% locally on this phone. Save a JSON copy to Files / iCloud Drive so your history is always safe.
+          </div>
+          <button className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} onClick={exportBackupNow}>
+            <Download size={14} /> Export JSON Backup Now
+          </button>
+        </div>
+      )}
+
+      {/* Header Completion Ring + Date Switcher + Quick Hydration & Protein */}
       <div className="card col" style={{ gap: 12 }}>
+        <div className="row between" style={{ gap: 6 }}>
+          <button
+            className="btn btn-sm"
+            style={{ padding: '5px 8px' }}
+            disabled={dayOffset <= -14}
+            onClick={() => {
+              setDayOffset((d) => Math.max(-14, d - 1));
+              setBulkUndo(null);
+            }}
+            aria-label="Previous day"
+          >
+            <ChevronLeft size={15} />
+          </button>
+          <div className="row" style={{ gap: 6 }}>
+            <strong style={{ fontSize: 14 }}>
+              {dayOffset === 0
+                ? 'Today'
+                : dayOffset === -1
+                  ? 'Yesterday'
+                  : selectedDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+            </strong>
+            {dayOffset !== 0 && (
+              <button
+                className="btn btn-primary btn-sm"
+                style={{ padding: '3px 8px', fontSize: 11 }}
+                onClick={() => {
+                  setDayOffset(0);
+                  setBulkUndo(null);
+                }}
+              >
+                Jump to Today
+              </button>
+            )}
+          </div>
+          <button
+            className="btn btn-sm"
+            style={{ padding: '5px 8px' }}
+            disabled={dayOffset >= 0}
+            onClick={() => {
+              setDayOffset((d) => Math.min(0, d + 1));
+              setBulkUndo(null);
+            }}
+            aria-label="Next day"
+          >
+            <ChevronRight size={15} />
+          </button>
+        </div>
         <div className="row" style={{ gap: 16 }}>
           <svg width="76" height="76" viewBox="0 0 76 76" style={{ flexShrink: 0 }}>
             <circle cx="38" cy="38" r={ringR} fill="none" stroke="var(--accent-soft)" strokeWidth="8" />
@@ -378,8 +580,8 @@ export function TodayTab({ state, updateState }: Props) {
             </text>
           </svg>
           <div className="col" style={{ gap: 3, flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: '-0.02em' }}>
-              {now.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+            <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: '-0.02em' }}>
+              {selectedDate.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
             </div>
             <div className="muted">
               {doneCount} done · {skippedCount} skipped · {pendingCount} left
@@ -412,7 +614,7 @@ export function TodayTab({ state, updateState }: Props) {
                 drinks: [
                   {
                     id: `dr-${Date.now()}`,
-                    date: new Date().toISOString(),
+                    date: entryIso(),
                     type: 'water',
                     count: 1,
                     volumeML: 500,
@@ -428,6 +630,84 @@ export function TodayTab({ state, updateState }: Props) {
             +500 mL
           </button>
         </div>
+
+        {/* Daily Protein Floor Bar */}
+        <div
+          className="col"
+          style={{
+            gap: 6,
+            background: 'var(--surface-2)',
+            border: '1px solid var(--border)',
+            borderRadius: 12,
+            padding: '8px 10px',
+          }}
+        >
+          <div className="row between small">
+            <div className="row" style={{ gap: 6 }}>
+              <UtensilsCrossed size={14} color="var(--orange)" />
+              <span>
+                Protein: <strong>{todayProteinG}</strong> / {proteinFloorG} g
+              </span>
+            </div>
+            <span className="muted">
+              {todayMealKcal > 0 ? `${todayMealKcal} kcal logged` : 'Tap any meal below to log'}
+            </span>
+          </div>
+          <div className="progress-track">
+            <div
+              className="progress-fill"
+              style={{
+                width: `${Math.round(proteinPct * 100)}%`,
+                background: proteinPct >= 1 ? 'var(--green)' : 'var(--orange)',
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Sleep & Energy Check-in */}
+      <div className="card col" style={{ gap: 8 }}>
+        <div className="row between">
+          <div className="row" style={{ gap: 6 }}>
+            <Moon size={15} color="var(--purple)" />
+            <h2 style={{ margin: 0, fontSize: 15 }}>Sleep &amp; Energy</h2>
+          </div>
+          <span className="small muted">
+            {checkIn.sleepHours ? `${checkIn.sleepHours}h` : 'Sleep —'} ·{' '}
+            {checkIn.energy ? `${checkIn.energy[0].toUpperCase() + checkIn.energy.slice(1)} energy` : 'Energy —'}
+          </span>
+        </div>
+        <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+          {[5.5, 6, 6.5, 7, 7.5, 8, 9].map((h) => (
+            <button
+              key={h}
+              className={`chip ${checkIn.sleepHours === h ? 'active' : ''}`}
+              style={{ padding: '4px 9px', fontSize: 11.5 }}
+              onClick={() => updateCheckIn({ sleepHours: h })}
+            >
+              {h}h
+            </button>
+          ))}
+        </div>
+        <div className="row" style={{ gap: 6 }}>
+          {(['low', 'medium', 'high'] as EnergyLevel[]).map((lvl) => (
+            <button
+              key={lvl}
+              className={`chip ${checkIn.energy === lvl ? 'active' : ''}`}
+              style={{ flex: 1, justifyContent: 'center', padding: '5px 8px', fontSize: 12 }}
+              onClick={() => updateCheckIn({ energy: lvl })}
+            >
+              <Zap size={12} /> {lvl[0].toUpperCase() + lvl.slice(1)}
+            </button>
+          ))}
+        </div>
+        <input
+          className="input"
+          style={{ padding: '7px 10px', fontSize: 12.5 }}
+          placeholder="Optional note (e.g. salty dinner, sore legs, late night)"
+          value={checkIn.note ?? ''}
+          onChange={(e) => updateCheckIn({ note: e.target.value })}
+        />
       </div>
 
       {/* One-Field Weight Logger */}
@@ -554,20 +834,22 @@ export function TodayTab({ state, updateState }: Props) {
           <div className="col" style={{ gap: 8, marginBottom: 10 }}>
             {pendingAll.length > 0 && (
               <div className="row" style={{ gap: 8 }}>
-                <button
-                  className="btn btn-sm"
-                  style={{ flex: 1, justifyContent: 'center' }}
-                  disabled={pendingUntilNow.length === 0}
-                  onClick={() =>
-                    markBlocksDone(
-                      pendingUntilNow,
-                      `Marked ${pendingUntilNow.length} item${pendingUntilNow.length === 1 ? '' : 's'} done up to ${formatMinutes(nowMinutes)}`
-                    )
-                  }
-                >
-                  <Clock size={14} />
-                  Done until {formatMinutes(nowMinutes)} ({pendingUntilNow.length})
-                </button>
+                {isToday && (
+                  <button
+                    className="btn btn-sm"
+                    style={{ flex: 1, justifyContent: 'center' }}
+                    disabled={pendingUntilNow.length === 0}
+                    onClick={() =>
+                      markBlocksDone(
+                        pendingUntilNow,
+                        `Marked ${pendingUntilNow.length} item${pendingUntilNow.length === 1 ? '' : 's'} done up to ${formatMinutes(nowMinutes)}`
+                      )
+                    }
+                  >
+                    <Clock size={14} />
+                    Done until {formatMinutes(nowMinutes)} ({pendingUntilNow.length})
+                  </button>
+                )}
                 <button
                   className="btn btn-primary btn-sm"
                   style={{ flex: 1, justifyContent: 'center' }}
@@ -851,7 +1133,11 @@ export function TodayTab({ state, updateState }: Props) {
                       const lower = block.title.toLowerCase();
                       const isBreakfast = lower.includes('breakfast');
                       const isDinner = lower.includes('dinner');
-                      const mealKind = isBreakfast ? 'breakfast' : isDinner ? 'dinner' : 'lunch';
+                      const mealKind: MealType = isBreakfast ? 'breakfast' : isDinner ? 'dinner' : 'lunch';
+                      const slotMeals = todayMeals.filter((m) => m.meal === mealKind);
+                      const matchingRecipes = allRecipes
+                        .filter((r) => r.mealType === mealKind)
+                        .slice(0, 5);
                       const vegNote = isBreakfast
                         ? 'Palakura/tomato in eggs + cucumber slices & pudina pachadi'
                         : isDinner
@@ -869,6 +1155,118 @@ export function TodayTab({ state, updateState }: Props) {
                           : '45–50 g: 200 g Andhra Kodi Vepudu, Miriyala Kodi, or Karivepaku Chicken';
                       return (
                         <div className="col" style={{ gap: 8 }}>
+                          {/* Quick Meal & Protein Logger */}
+                          <div
+                            className="col"
+                            style={{
+                              gap: 6,
+                              background: 'var(--surface-2)',
+                              border: '1px solid var(--border)',
+                              borderRadius: 10,
+                              padding: '8px 10px',
+                            }}
+                          >
+                            <div className="row between small">
+                              <strong style={{ color: 'var(--orange)' }}>Log What You Ate</strong>
+                              <span className="muted">Updates Protein Bar</span>
+                            </div>
+                            {slotMeals.length > 0 && (
+                              <div className="col" style={{ gap: 4 }}>
+                                {slotMeals.map((m) => (
+                                  <div
+                                    key={m.id}
+                                    className="row between small"
+                                    style={{
+                                      padding: '5px 8px',
+                                      borderRadius: 8,
+                                      background: 'var(--green-soft)',
+                                    }}
+                                  >
+                                    <span style={{ fontWeight: 600 }}>
+                                      {m.title} · {m.proteinG}g P · {m.kcal} kcal
+                                    </span>
+                                    <button
+                                      className="btn-ghost"
+                                      style={{ padding: 2 }}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        removeMeal(m.id);
+                                      }}
+                                      aria-label="Remove logged meal"
+                                    >
+                                      <Trash2 size={13} color="var(--red)" />
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            <div className="row" style={{ flexWrap: 'wrap', gap: 5 }}>
+                              {matchingRecipes.map((r) => (
+                                <button
+                                  key={r.id}
+                                  className="chip"
+                                  style={{ fontSize: 11, padding: '4px 8px' }}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    logMeal(mealKind, r.title, r.proteinG, r.kcal, r.id, block.id);
+                                  }}
+                                >
+                                  <Plus size={11} /> {r.title.split('(')[0].trim()} ({r.proteinG}g)
+                                </button>
+                              ))}
+                            </div>
+                            <div className="row" style={{ gap: 6 }}>
+                              <input
+                                className="input"
+                                style={{ flex: 2, padding: '6px 8px', fontSize: 12 }}
+                                placeholder="Custom meal"
+                                value={customMealTitle}
+                                onChange={(e) => setCustomMealTitle(e.target.value)}
+                              />
+                              <input
+                                className="input"
+                                type="number"
+                                inputMode="numeric"
+                                style={{ flex: 1, padding: '6px 8px', fontSize: 12 }}
+                                placeholder="Prot g"
+                                value={customMealProtein}
+                                onChange={(e) => setCustomMealProtein(e.target.value)}
+                              />
+                              <input
+                                className="input"
+                                type="number"
+                                inputMode="numeric"
+                                style={{ flex: 1, padding: '6px 8px', fontSize: 12 }}
+                                placeholder="kcal"
+                                value={customMealKcal}
+                                onChange={(e) => setCustomMealKcal(e.target.value)}
+                              />
+                              <button
+                                className="btn btn-primary btn-sm"
+                                style={{ padding: '6px 9px', fontSize: 11.5 }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const p = Number(customMealProtein) || 0;
+                                  const k = Number(customMealKcal) || 0;
+                                  if (!customMealTitle.trim() && p === 0) return;
+                                  logMeal(
+                                    mealKind,
+                                    customMealTitle.trim() || `Custom ${mealKind}`,
+                                    p,
+                                    k,
+                                    undefined,
+                                    block.id
+                                  );
+                                  setCustomMealTitle('');
+                                  setCustomMealProtein('');
+                                  setCustomMealKcal('');
+                                }}
+                              >
+                                Add
+                              </button>
+                            </div>
+                          </div>
+
                           <div
                             className="col"
                             style={{
