@@ -48,6 +48,7 @@ type SectionView = 'overview' | 'calculators' | 'skincare' | 'wearables' | 'summ
 export function ProgressTab({ state, updateState }: Props) {
   const [section, setSection] = useState<SectionView>('overview');
   const [range, setRange] = useState<30 | 90 | 0>(30);
+  const [selectedWeightIdx, setSelectedWeightIdx] = useState<number | null>(null);
 
   // Calculator state
   const latestWeight = [...state.weights].sort((a, b) => a.date.localeCompare(b.date)).slice(-1)[0];
@@ -219,43 +220,116 @@ export function ProgressTab({ state, updateState }: Props) {
   // Weight SVG chart coordinates
   const renderWeightChart = () => {
     if (points.length === 0) return <div className="muted">Log your weight on the Today tab to see the trend.</div>;
-    const W = 320;
-    const H = 160;
-    const pad = 22;
+    const W = 340;
+    const H = 195;
+    const padL = 46;
+    const padR = 22;
+    const padT = 22;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
     const vals = points.flatMap((p) => [toDisplayWeight(p.kg, state.weightUnit), toDisplayWeight(p.rollingAvg, state.weightUnit)]);
     const targetDisp = toDisplayWeight(state.profile.targetWeightKg, state.weightUnit);
     const minY = Math.min(...vals) - 1;
     const maxY = Math.max(...vals) + 1;
+    const midY = (minY + maxY) / 2;
     const spanY = Math.max(maxY - minY, 1);
-    const xFor = (i: number) => (points.length === 1 ? W / 2 : pad + (i / (points.length - 1)) * (W - pad * 2));
-    const yFor = (v: number) => H - pad - ((v - minY) / spanY) * (H - pad * 2);
 
-    const dailyPath = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(toDisplayWeight(p.kg, state.weightUnit)).toFixed(1)}`).join(' ');
-    const avgPath = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(toDisplayWeight(p.rollingAvg, state.weightUnit)).toFixed(1)}`).join(' ');
+    const xFor = (i: number) => (points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW);
+    const yFor = (v: number) => padT + plotH - ((v - minY) / spanY) * plotH;
+    const fmtDate = (dateKey: string) =>
+      new Date(`${dateKey}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+    const dailyPath = points
+      .map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(toDisplayWeight(p.kg, state.weightUnit)).toFixed(1)}`)
+      .join(' ');
+    const avgPath = points
+      .map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(toDisplayWeight(p.rollingAvg, state.weightUnit)).toFixed(1)}`)
+      .join(' ');
+
+    // Pick up to 5 evenly-spaced X-axis date ticks (always includes first and last)
+    const tickIndices = new Set<number>([0, points.length - 1]);
+    if (points.length > 2) {
+      const steps = Math.min(4, points.length - 1);
+      for (let s = 1; s < steps; s++) {
+        tickIndices.add(Math.round((s * (points.length - 1)) / steps));
+      }
+    }
+    const ticks = [...tickIndices].sort((a, b) => a - b);
+    const activeIdx = selectedWeightIdx !== null && selectedWeightIdx < points.length ? selectedWeightIdx : points.length - 1;
+    const activePt = points[activeIdx];
 
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 170 }}>
-        {targetDisp >= minY && targetDisp <= maxY && (
-          <line x1={pad} x2={W - pad} y1={yFor(targetDisp)} y2={yFor(targetDisp)} stroke="var(--green)" strokeDasharray="4 4" />
+      <div className="col" style={{ gap: 6 }}>
+        {activePt && (
+          <div className="row between small" style={{ background: 'var(--surface-2)', padding: '6px 10px', borderRadius: 8 }}>
+            <strong>{fmtDate(activePt.dateKey)}</strong>
+            <span>
+              Daily: <strong>{formatWeight(activePt.kg, state.weightUnit)}</strong> · 7d Avg:{' '}
+              <strong style={{ color: 'var(--accent)' }}>{formatWeight(activePt.rollingAvg, state.weightUnit)}</strong>
+            </span>
+          </div>
         )}
-        <path d={dailyPath} fill="none" stroke="var(--muted)" strokeWidth="1.5" opacity="0.6" />
-        <path d={avgPath} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" />
-        {points.map((p, i) => (
-          <circle
-            key={p.dateKey}
-            cx={xFor(i)}
-            cy={yFor(toDisplayWeight(p.kg, state.weightUnit))}
-            r="3"
-            fill="var(--text)"
-          />
-        ))}
-        <text x={pad} y={14} fontSize="10" fill="var(--muted)">
-          {maxY.toFixed(1)} {state.weightUnit}
-        </text>
-        <text x={pad} y={H - 5} fontSize="10" fill="var(--muted)">
-          {minY.toFixed(1)} {state.weightUnit}
-        </text>
-      </svg>
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 205 }}>
+          {/* Horizontal grid lines + Y-axis labels */}
+          {[maxY, midY, minY].map((val, idx) => {
+            const y = yFor(val);
+            return (
+              <g key={idx}>
+                <line x1={padL} x2={W - padR} y1={y} y2={y} stroke="var(--border)" strokeWidth="1" />
+                <text x={padL - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="var(--muted)">
+                  {val.toFixed(1)}
+                </text>
+              </g>
+            );
+          })}
+          <text x={padL - 6} y={12} textAnchor="end" fontSize="9" fill="var(--muted)">
+            {state.weightUnit}
+          </text>
+
+          {/* Target line */}
+          {targetDisp >= minY && targetDisp <= maxY && (
+            <line x1={padL} x2={W - padR} y1={yFor(targetDisp)} y2={yFor(targetDisp)} stroke="var(--green)" strokeDasharray="4 4" />
+          )}
+
+          {/* Lines */}
+          <path d={dailyPath} fill="none" stroke="var(--muted)" strokeWidth="1.6" opacity="0.65" />
+          <path d={avgPath} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" />
+
+          {/* Data points */}
+          {points.map((p, i) => {
+            const cx = xFor(i);
+            const cy = yFor(toDisplayWeight(p.kg, state.weightUnit));
+            const isSelected = i === activeIdx;
+            return (
+              <g key={p.dateKey} style={{ cursor: 'pointer' }} onClick={() => setSelectedWeightIdx(i)}>
+                <circle cx={cx} cy={cy} r={isSelected ? 5 : 3.5} fill={isSelected ? 'var(--accent)' : 'var(--text)'} />
+                {(i === 0 || i === points.length - 1 || isSelected) && (
+                  <text x={cx} y={cy - 9} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--text)">
+                    {toDisplayWeight(p.kg, state.weightUnit).toFixed(1)}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          {/* X-axis Date & Month ticks */}
+          <line x1={padL} x2={W - padR} y1={H - padB} y2={H - padB} stroke="var(--border)" strokeWidth="1" />
+          {ticks.map((idx) => {
+            const x = xFor(idx);
+            const anchor = idx === 0 && ticks.length > 1 ? 'start' : idx === points.length - 1 && ticks.length > 1 ? 'end' : 'middle';
+            return (
+              <g key={idx}>
+                <line x1={x} x2={x} y1={H - padB} y2={H - padB + 4} stroke="var(--muted)" strokeWidth="1" />
+                <text x={x} y={H - 12} textAnchor={anchor} fontSize="10" fill="var(--muted)" fontWeight="600">
+                  {fmtDate(points[idx].dateKey)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
     );
   };
 
@@ -406,7 +480,7 @@ export function ProgressTab({ state, updateState }: Props) {
                       background: w.pct >= 80 ? 'var(--green)' : w.pct >= 50 ? 'var(--orange)' : 'var(--red)',
                     }}
                   />
-                  <span style={{ fontSize: 9, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{w.label.split(' ')[1]}</span>
+                  <span style={{ fontSize: 8.5, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{w.label}</span>
                 </div>
               ))}
             </div>
