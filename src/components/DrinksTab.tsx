@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Plus, Trash2, Shield, AlertTriangle, X } from 'lucide-react';
+import { Plus, Trash2, Shield, AlertTriangle, X, CheckCircle2, Circle } from 'lucide-react';
 import type { AppState, DrinkType } from '../types';
-import { DRINK_META, activeTimeZone, dateKeyFor } from '../data/seed';
+import { DRINK_META, WATER_SCHEDULE_4L, activeTimeZone, dateKeyFor } from '../data/seed';
 import { alcoholFreeStreak, lastNDays } from '../utils/analytics';
 
 interface Props {
@@ -165,6 +165,37 @@ export function DrinksTab({ state, updateState }: Props) {
             <Shield size={15} /> Guardrail active: Alcohol pause &amp; zero liquid calories.
           </div>
         )}
+      </div>
+
+      {/* 4L Hydration Schedule */}
+      <div className="card col" style={{ gap: 6 }}>
+        <div className="row between">
+          <h2 style={{ margin: 0 }}>4 L Hydration Schedule</h2>
+          <button className="btn btn-primary btn-sm" onClick={() => quickAdd('water')}>
+            +500 mL
+          </button>
+        </div>
+        <div className="small muted">8 × 500 mL checkpoints · taper after 19:30 for uninterrupted sleep</div>
+        {WATER_SCHEDULE_4L.map((slot) => {
+          const reached = waterML >= slot.cumulativeML;
+          return (
+            <div key={slot.time} className="habit-item row between small">
+              <div className="row" style={{ gap: 8 }}>
+                {reached ? (
+                  <CheckCircle2 size={17} color="var(--green)" />
+                ) : (
+                  <Circle size={17} color="var(--muted)" />
+                )}
+                <div>
+                  <strong>{slot.time}</strong> · {slot.label}
+                </div>
+              </div>
+              <span style={{ color: reached ? 'var(--green)' : 'var(--muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                {(slot.cumulativeML / 1000).toFixed(1)} L
+              </span>
+            </div>
+          );
+        })}
       </div>
 
       {/* Quick Add */}

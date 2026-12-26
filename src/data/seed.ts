@@ -18,6 +18,17 @@ export const SKINCARE_AM = ['Cleanse', 'Moisturize', 'SPF 30+'];
 export const SKINCARE_AM_OPTIONAL = 'Vitamin C serum (optional)';
 export const SKINCARE_PM = ['Cleanse', 'Treatment (retinoid/niacinamide)', 'Night Moisturizer'];
 
+export const WATER_SCHEDULE_4L: { time: string; label: string; ml: number; cumulativeML: number }[] = [
+  { time: '07:00', label: 'Wake-up / Pre-workout', ml: 500, cumulativeML: 500 },
+  { time: '08:00', label: 'Morning hydration (before coffee/tea)', ml: 500, cumulativeML: 1000 },
+  { time: '10:30', label: 'Mid-morning refill', ml: 500, cumulativeML: 1500 },
+  { time: '12:15', label: 'Pre-lunch glass (helps satiety)', ml: 500, cumulativeML: 2000 },
+  { time: '14:30', label: 'Early afternoon refill', ml: 500, cumulativeML: 2500 },
+  { time: '16:30', label: 'Mid-afternoon / with sundal or neer mor', ml: 500, cumulativeML: 3000 },
+  { time: '18:15', label: 'Pre-dinner glass', ml: 500, cumulativeML: 3500 },
+  { time: '19:30', label: 'Final sip before curfew (protects sleep)', ml: 500, cumulativeML: 4000 },
+];
+
 export function dateKeyFor(date: Date, tz?: string): string {
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -79,8 +90,8 @@ export function defaultHabits(): HabitBlock[] {
     },
     {
       id: 'habit-water-am',
-      title: 'Drink Water — Morning Hydration',
-      details: '500 mL water before coffee/tea.',
+      title: 'Drink Water — Morning Hydration (1L by 08:15)',
+      details: '500 mL at 07:00 wake-up + 500 mL at 08:00 before coffee/tea (1.0 L of 4.0 L target).',
       kind: 'water',
       startMinutes: 8 * 60,
       endMinutes: 8 * 60 + 15,
@@ -106,7 +117,7 @@ export function defaultHabits(): HabitBlock[] {
     {
       id: 'habit-breakfast',
       title: 'High-Protein Hair-Health Breakfast',
-      details: '30 g+ protein with biotin, iron, and zinc foods (eggs, moong, palak).',
+      details: '30 g+ protein with biotin, iron, and zinc foods (eggs, moong, keerai).',
       kind: 'meal',
       startMinutes: 8 * 60 + 30,
       endMinutes: 9 * 60,
@@ -114,6 +125,19 @@ export function defaultHabits(): HabitBlock[] {
       notify: true,
       isGuardrail: false,
       sortOrder: 5,
+      isActive: true,
+    },
+    {
+      id: 'habit-water-mid',
+      title: 'Drink Water — Mid-Morning & Pre-Lunch (2L)',
+      details: '500 mL at 10:30 + 500 mL at 12:15 before lunch (2.0 L of 4.0 L target).',
+      kind: 'water',
+      startMinutes: 10 * 60 + 30,
+      endMinutes: 10 * 60 + 45,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 6,
       isActive: true,
     },
     {
@@ -126,7 +150,7 @@ export function defaultHabits(): HabitBlock[] {
       weekdays: [],
       notify: true,
       isGuardrail: false,
-      sortOrder: 6,
+      sortOrder: 7,
       isActive: true,
     },
     {
@@ -139,20 +163,33 @@ export function defaultHabits(): HabitBlock[] {
       weekdays: [],
       notify: true,
       isGuardrail: false,
-      sortOrder: 7,
+      sortOrder: 8,
       isActive: true,
     },
     {
       id: 'habit-water-pm',
-      title: 'Drink Water — Afternoon Refill',
-      details: 'Refill and finish 500 mL.',
+      title: 'Drink Water — Afternoon Refills (3L)',
+      details: '500 mL at 14:30 + 500 mL at 16:30 (3.0 L of 4.0 L target).',
       kind: 'water',
-      startMinutes: 15 * 60,
-      endMinutes: 15 * 60 + 15,
+      startMinutes: 14 * 60 + 30,
+      endMinutes: 14 * 60 + 45,
       weekdays: [],
       notify: true,
       isGuardrail: false,
-      sortOrder: 8,
+      sortOrder: 9,
+      isActive: true,
+    },
+    {
+      id: 'habit-water-eve',
+      title: 'Drink Water — Pre-Dinner & Final Sip (4L)',
+      details: '500 mL at 18:15 + 500 mL by 19:30 before curfew (hits 4.0 L target without disturbing sleep).',
+      kind: 'water',
+      startMinutes: 18 * 60 + 15,
+      endMinutes: 18 * 60 + 30,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 10,
       isActive: true,
     },
     {
@@ -165,7 +202,7 @@ export function defaultHabits(): HabitBlock[] {
       weekdays: [],
       notify: true,
       isGuardrail: false,
-      sortOrder: 9,
+      sortOrder: 11,
       isActive: true,
     },
     {
@@ -178,7 +215,7 @@ export function defaultHabits(): HabitBlock[] {
       weekdays: [],
       notify: true,
       isGuardrail: false,
-      sortOrder: 10,
+      sortOrder: 12,
       isActive: true,
     },
     {
@@ -191,7 +228,7 @@ export function defaultHabits(): HabitBlock[] {
       weekdays: [],
       notify: true,
       isGuardrail: false,
-      sortOrder: 11,
+      sortOrder: 13,
       isActive: true,
     },
     {
@@ -204,7 +241,7 @@ export function defaultHabits(): HabitBlock[] {
       weekdays: [],
       notify: true,
       isGuardrail: true,
-      sortOrder: 12,
+      sortOrder: 14,
       isActive: true,
     },
   ];
@@ -221,7 +258,7 @@ export function createInitialState(): AppState {
     version: 1,
     theme: 'system',
     weightUnit: 'kg',
-    waterGoalML: 3000,
+    waterGoalML: 4000,
     notificationsEnabled: true,
     defaultRestSeconds: 60,
     profile: {

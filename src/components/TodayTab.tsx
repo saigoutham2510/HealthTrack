@@ -11,7 +11,7 @@ import {
   Video,
 } from 'lucide-react';
 import type { AppState, HabitBlock, HabitStatus } from '../types';
-import { activeTimeZone, dateKeyFor } from '../data/seed';
+import { WATER_SCHEDULE_4L, activeTimeZone, dateKeyFor } from '../data/seed';
 import { EXERCISES, exerciseVideoURL, type Exercise } from '../data/exercises';
 import { PlateVisual } from './PlateVisual';
 import {
@@ -449,6 +449,72 @@ export function TodayTab({ state, updateState }: Props) {
                               <strong style={{ color: 'var(--purple)' }}>Thumb (5%) Fats:</strong> 1–2 tsp measured gingelly / coconut / groundnut oil
                             </div>
                           </div>
+                        </div>
+                      );
+                    })()
+                  ) : block.kind === 'water' ? (
+                    (() => {
+                      const waterML = state.drinks
+                        .filter(
+                          (d) =>
+                            dateKeyFor(new Date(d.date), tz) === todayKey &&
+                            (d.type === 'water' || d.type === 'electrolytes')
+                        )
+                        .reduce((s, d) => s + d.volumeML * d.count, 0);
+                      return (
+                        <div
+                          className="col"
+                          style={{
+                            gap: 6,
+                            background: 'var(--surface-2)',
+                            border: '1px solid var(--border)',
+                            borderRadius: 10,
+                            padding: '8px 10px',
+                          }}
+                        >
+                          <div className="row between small">
+                            <strong style={{ color: 'var(--blue)' }}>
+                              4 L Schedule · {(waterML / 1000).toFixed(1)} / 4.0 L today
+                            </strong>
+                            <button
+                              className="btn btn-primary btn-sm"
+                              style={{ padding: '3px 8px', fontSize: 11 }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                updateState((prev) => ({
+                                  ...prev,
+                                  waterGoalML: Math.max(prev.waterGoalML, 4000),
+                                  drinks: [
+                                    {
+                                      id: `dr-${Date.now()}`,
+                                      date: new Date().toISOString(),
+                                      type: 'water',
+                                      count: 1,
+                                      volumeML: 500,
+                                      kcal: 0,
+                                      isAlcohol: false,
+                                      note: '500 mL checkpoint',
+                                    },
+                                    ...prev.drinks,
+                                  ],
+                                }));
+                              }}
+                            >
+                              +500 mL
+                            </button>
+                          </div>
+                          {WATER_SCHEDULE_4L.map((slot) => {
+                            const reached = waterML >= slot.cumulativeML;
+                            return (
+                              <div key={slot.time} className="row between small">
+                                <span style={{ color: reached ? 'var(--green)' : 'var(--text)' }}>
+                                  {reached ? '✓ ' : '○ '}
+                                  <strong>{slot.time}</strong> · {slot.label}
+                                </span>
+                                <span className="muted">{(slot.cumulativeML / 1000).toFixed(1)}L</span>
+                              </div>
+                            );
+                          })}
                         </div>
                       );
                     })()
