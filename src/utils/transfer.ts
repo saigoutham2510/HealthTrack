@@ -14,24 +14,14 @@ export function loadState(): AppState {
     let habits = parsed.habits && parsed.habits.length > 0 ? [...parsed.habits] : base.habits;
     let waterGoalML = parsed.waterGoalML ?? base.waterGoalML;
 
-    // One-time v1 -> v2 migration: upgrade existing users to 4L target + 4 water checklist blocks
-    if ((parsed.version ?? 1) < 2) {
+    // Automatic migration up to v3: 4L goal + 8 individual 500 mL water checklist blocks
+    if ((parsed.version ?? 1) < 3) {
       if (waterGoalML < 4000) waterGoalML = 4000;
-      const defaultsById = new Map(defaultHabits().map((h) => [h.id, h]));
-      // Update existing water-am / water-pm titles & details
-      habits = habits.map((h) => {
-        if (h.id === 'habit-water-am' || h.id === 'habit-water-pm') {
-          const updated = defaultsById.get(h.id);
-          return updated ? { ...h, title: updated.title, details: updated.details, startMinutes: updated.startMinutes, endMinutes: updated.endMinutes } : h;
-        }
-        return h;
-      });
-      // Inject missing mid-morning (2L) and evening (4L) water blocks
-      for (const id of ['habit-water-mid', 'habit-water-eve']) {
-        if (!habits.some((h) => h.id === id)) {
-          const block = defaultsById.get(id);
-          if (block) habits.push(block);
-        }
+      const oldWaterIds = new Set(['habit-water-am', 'habit-water-mid', 'habit-water-pm', 'habit-water-eve']);
+      habits = habits.filter((h) => !oldWaterIds.has(h.id));
+      const newWaterBlocks = defaultHabits().filter((h) => h.kind === 'water');
+      for (const wb of newWaterBlocks) {
+        if (!habits.some((h) => h.id === wb.id)) habits.push(wb);
       }
       habits.sort((a, b) => a.startMinutes - b.startMinutes);
     }
@@ -39,7 +29,7 @@ export function loadState(): AppState {
     const migrated: AppState = {
       ...base,
       ...parsed,
-      version: 2,
+      version: 3,
       waterGoalML,
       profile: { ...base.profile, ...(parsed.profile ?? {}) },
       habits,
@@ -56,7 +46,7 @@ export function loadState(): AppState {
       mealPlan: parsed.mealPlan ?? [],
       wearables: parsed.wearables ?? [],
     };
-    if ((parsed.version ?? 1) < 2) saveState(migrated);
+    if ((parsed.version ?? 1) < 3) saveState(migrated);
     return migrated;
   } catch {
     return createInitialState();

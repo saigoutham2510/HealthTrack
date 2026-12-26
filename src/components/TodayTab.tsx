@@ -74,18 +74,44 @@ export function TodayTab({ state, updateState }: Props) {
   const toTarget = latest ? Math.max(latest.weightKg - state.profile.targetWeightKg, 0) : 0;
 
   const setHabit = (block: HabitBlock, status: HabitStatus) => {
-    updateState((prev) => ({
-      ...prev,
-      habitLogs: {
-        ...prev.habitLogs,
-        [`${block.id}|${todayKey}`]: {
-          habitID: block.id,
-          dateKey: todayKey,
-          status,
-          updatedAt: new Date().toISOString(),
+    updateState((prev) => {
+      let nextDrinks = prev.drinks;
+      if (block.kind === 'water') {
+        const drinkId = `water-${todayKey}-${block.id}`;
+        if (status === 'done') {
+          if (!prev.drinks.some((d) => d.id === drinkId)) {
+            nextDrinks = [
+              {
+                id: drinkId,
+                date: new Date().toISOString(),
+                type: 'water',
+                count: 1,
+                volumeML: 500,
+                kcal: 0,
+                isAlcohol: false,
+                note: block.title,
+              },
+              ...prev.drinks,
+            ];
+          }
+        } else {
+          nextDrinks = prev.drinks.filter((d) => d.id !== drinkId);
+        }
+      }
+      return {
+        ...prev,
+        drinks: nextDrinks,
+        habitLogs: {
+          ...prev.habitLogs,
+          [`${block.id}|${todayKey}`]: {
+            habitID: block.id,
+            dateKey: todayKey,
+            status,
+            updatedAt: new Date().toISOString(),
+          },
         },
-      },
-    }));
+      };
+    });
   };
 
   const logWeight = () => {
