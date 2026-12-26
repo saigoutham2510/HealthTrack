@@ -1,11 +1,11 @@
 {
-  "name": "Iron & Glow — HealthTrack",
-  "short_name": "Iron & Glow",
+  "name": "HealthTrack",
+  "short_name": "HealthTrack",
   "description": "100% local personal fitness, habits, recipes, drinks, and skincare tracker.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0f0f14",
-  "theme_color": "#f96b2e",
+  "background_color": "#0b1114",
+  "theme_color": "#10b981",
   "orientation": "portrait",
   "icons": [
     {

@@ -2,11 +2,12 @@ import type { AppState, WearableMetric, WeightEntry } from '../types';
 import { createInitialState, dateKeyFor } from '../data/seed';
 import { LBS_PER_KG } from './analytics';
 
-export const STORAGE_KEY = 'ironglow_healthtrack_v1';
+export const STORAGE_KEY = 'healthtrack_v1';
+const LEGACY_STORAGE_KEY = 'ironglow_healthtrack_v1';
 
 export function loadState(): AppState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return createInitialState();
     const parsed = JSON.parse(raw) as Partial<AppState>;
     const base = createInitialState();
@@ -67,7 +68,7 @@ export function toCSV(headers: string[], rows: (string | number | boolean)[][]):
 
 export function exportJSONBackup(state: AppState): void {
   const today = dateKeyFor(new Date());
-  downloadFile(`IronGlow-Backup-${today}.json`, JSON.stringify(state, null, 2), 'application/json');
+  downloadFile(`HealthTrack-Backup-${today}.json`, JSON.stringify(state, null, 2), 'application/json');
 }
 
 export function exportCSVBundle(state: AppState, kind: 'weights' | 'habits' | 'drinks' | 'workouts' | 'measurements'): void {
@@ -79,7 +80,7 @@ export function exportCSVBundle(state: AppState, kind: 'weights' | 'habits' | 'd
         .sort((a, b) => a.date.localeCompare(b.date))
         .map((w) => [w.date, w.weightKg.toFixed(2), w.note, w.source])
     );
-    downloadFile(`IronGlow-Weights-${today}.csv`, csv, 'text/csv');
+    downloadFile(`HealthTrack-Weights-${today}.csv`, csv, 'text/csv');
   } else if (kind === 'habits') {
     const map = new Map(state.habits.map((h) => [h.id, h.title]));
     const csv = toCSV(
@@ -88,7 +89,7 @@ export function exportCSVBundle(state: AppState, kind: 'weights' | 'habits' | 'd
         .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
         .map((l) => [l.dateKey, map.get(l.habitID) ?? l.habitID, l.status])
     );
-    downloadFile(`IronGlow-Habits-${today}.csv`, csv, 'text/csv');
+    downloadFile(`HealthTrack-Habits-${today}.csv`, csv, 'text/csv');
   } else if (kind === 'drinks') {
     const csv = toCSV(
       ['date', 'type', 'count', 'volume_ml', 'kcal_each', 'alcohol', 'note'],
@@ -96,14 +97,14 @@ export function exportCSVBundle(state: AppState, kind: 'weights' | 'habits' | 'd
         .sort((a, b) => a.date.localeCompare(b.date))
         .map((d) => [d.date, d.type, d.count, d.volumeML, d.kcal, d.isAlcohol ? 'yes' : 'no', d.note])
     );
-    downloadFile(`IronGlow-Drinks-${today}.csv`, csv, 'text/csv');
+    downloadFile(`HealthTrack-Drinks-${today}.csv`, csv, 'text/csv');
   } else if (kind === 'workouts') {
     const rows = [...state.workouts]
       .sort((a, b) => a.date.localeCompare(b.date))
       .flatMap((w) =>
         w.sets.map((s) => [w.date, w.dayType, s.exerciseName, s.setIndex + 1, s.reps, s.loadKg, s.durationMinutes, s.completed ? 'yes' : 'no'])
       );
-    downloadFile(`IronGlow-Workouts-${today}.csv`, toCSV(['date', 'day_type', 'exercise', 'set', 'reps', 'load_kg', 'minutes', 'completed'], rows), 'text/csv');
+    downloadFile(`HealthTrack-Workouts-${today}.csv`, toCSV(['date', 'day_type', 'exercise', 'set', 'reps', 'load_kg', 'minutes', 'completed'], rows), 'text/csv');
   } else {
     const csv = toCSV(
       ['date', 'waist_cm', 'neck_cm', 'hips_cm', 'chest_cm', 'thigh_cm'],
@@ -111,7 +112,7 @@ export function exportCSVBundle(state: AppState, kind: 'weights' | 'habits' | 'd
         .sort((a, b) => a.date.localeCompare(b.date))
         .map((m) => [m.date, m.waistCm, m.neckCm, m.hipsCm, m.chestCm, m.thighCm])
     );
-    downloadFile(`IronGlow-Measurements-${today}.csv`, csv, 'text/csv');
+    downloadFile(`HealthTrack-Measurements-${today}.csv`, csv, 'text/csv');
   }
 }
 

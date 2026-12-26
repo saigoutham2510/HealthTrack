@@ -1,4 +1,4 @@
-# Iron & Glow — HealthTrack
+# HealthTrack
 
 **Live App (PWA):** https://saigoutham2510.github.io/HealthTrack/
 

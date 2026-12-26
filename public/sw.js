@@ -1,4 +1,4 @@
-const CACHE = 'ironglow-v1';
+const CACHE = 'healthtrack-v2';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

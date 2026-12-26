@@ -194,7 +194,7 @@ export function ProgressTab({ state, updateState }: Props) {
   const alcStreak = alcoholFreeStreak(state.drinks, state.profile.startDate, tz);
 
   const summaryText = [
-    `Iron & Glow — Weekly Summary`,
+    `HealthTrack — Weekly Summary`,
     rolling7 !== undefined ? `• 7-Day Avg Weight: ${formatWeight(rolling7, state.weightUnit)}` : null,
     wkDelta !== null ? `• Weekly Change: ${wkDelta >= 0 ? '+' : ''}${toDisplayWeight(wkDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}` : null,
     `• Total Lost: ${formatWeight(lostKg, state.weightUnit)}`,
@@ -209,7 +209,7 @@ export function ProgressTab({ state, updateState }: Props) {
 
   const shareSummary = async () => {
     if (navigator.share) {
-      await navigator.share({ title: 'Iron & Glow Weekly Summary', text: summaryText }).catch(() => {});
+      await navigator.share({ title: 'HealthTrack Weekly Summary', text: summaryText }).catch(() => {});
     } else {
       await navigator.clipboard?.writeText(summaryText);
       setShareMsg('Copied summary to clipboard!');
@@ -699,7 +699,10 @@ export function ProgressTab({ state, updateState }: Props) {
         <div className="col" style={{ gap: 12 }}>
           <div className="summary-gradient col" style={{ gap: 12 }}>
             <div className="row between">
-              <strong style={{ color: 'var(--accent)' }}>🔥 Iron &amp; Glow</strong>
+              <div className="row" style={{ gap: 6 }}>
+                <img src="./icon.svg" alt="HealthTrack" width={20} height={20} style={{ borderRadius: 5 }} />
+                <strong style={{ color: 'var(--accent)' }}>HealthTrack</strong>
+              </div>
               <span className="small muted">Last 7 Days</span>
             </div>
             <div style={{ fontSize: 22, fontWeight: 800 }}>Weekly Progress</div>

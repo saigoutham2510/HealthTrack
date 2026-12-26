@@ -27,7 +27,7 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
     const perm = await Notification.requestPermission();
     setNotifStatus(perm);
     if (perm === 'granted') {
-      new Notification('Iron & Glow', { body: 'Local routine reminders enabled (5-min heads-up + start time).' });
+      new Notification('HealthTrack', { body: 'Local routine reminders enabled (5-min heads-up + start time).' });
     }
   };
 
@@ -35,7 +35,7 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
     try {
       const parsed = JSON.parse(await file.text()) as Partial<AppState>;
       if (!parsed.profile || !Array.isArray(parsed.habits)) {
-        throw new Error('Not a valid Iron & Glow JSON backup.');
+        throw new Error('Not a valid HealthTrack JSON backup.');
       }
       updateState((prev) => ({
         ...prev,

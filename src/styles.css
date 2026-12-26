@@ -5,8 +5,8 @@
   --border: rgba(15, 23, 42, 0.08);
   --text: #111827;
   --muted: #6b7280;
-  --accent: #f96b2e;
-  --accent-soft: rgba(249, 107, 46, 0.14);
+  --accent: #0d9488;
+  --accent-soft: rgba(13, 148, 136, 0.14);
   --green: #16a34a;
   --green-soft: rgba(22, 163, 74, 0.14);
   --orange: #ea580c;
@@ -19,14 +19,14 @@
 }
 
 [data-theme='dark'] {
-  --bg: #0b0b0f;
-  --surface: #17171f;
-  --surface-2: #21212c;
+  --bg: #0b0f10;
+  --surface: #141b1d;
+  --surface-2: #1c2629;
   --border: rgba(255, 255, 255, 0.09);
   --text: #f3f4f6;
   --muted: #9ca3af;
-  --accent: #ff7a3d;
-  --accent-soft: rgba(255, 122, 61, 0.18);
+  --accent: #2dd4bf;
+  --accent-soft: rgba(45, 212, 191, 0.18);
   --green: #22c55e;
   --green-soft: rgba(34, 197, 94, 0.18);
   --orange: #fb923c;
@@ -428,7 +428,7 @@ textarea.input {
 }
 
 .summary-gradient {
-  background: linear-gradient(135deg, rgba(249, 107, 46, 0.2), rgba(124, 58, 237, 0.16));
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.22), rgba(52, 211, 153, 0.14));
   border: 1px solid var(--border);
   border-radius: 20px;
   padding: 18px;

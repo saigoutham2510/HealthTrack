@@ -13,7 +13,7 @@ import { SettingsModal } from './components/SettingsModal';
 type Tab = 'today' | 'workouts' | 'recipes' | 'drinks' | 'progress';
 
 const TABS: { id: Tab; label: string; title: string; icon: typeof Sun }[] = [
-  { id: 'today', label: 'Today', title: 'Iron & Glow', icon: Sun },
+  { id: 'today', label: 'Today', title: 'HealthTrack', icon: Sun },
   { id: 'workouts', label: 'Workouts', title: 'Workouts', icon: Dumbbell },
   { id: 'recipes', label: 'Recipes', title: 'Recipes', icon: UtensilsCrossed },
   { id: 'drinks', label: 'Drinks', title: 'Drinks', icon: Droplets },
@@ -81,7 +81,12 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="top-bar">
-        <h1>{activeTab.title}</h1>
+        <div className="row" style={{ gap: 10 }}>
+          {tab === 'today' && (
+            <img src="./icon.svg" alt="HealthTrack" width={30} height={30} style={{ borderRadius: 8 }} />
+          )}
+          <h1>{activeTab.title}</h1>
+        </div>
         <button className="icon-btn" aria-label="Settings" onClick={() => setShowSettings(true)}>
           <Settings size={19} />
         </button>
