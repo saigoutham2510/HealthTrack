@@ -9,10 +9,13 @@ import {
   ChevronUp,
   Bell,
   Video,
+  Building2,
+  Home,
+  Shuffle,
 } from 'lucide-react';
-import type { AppState, HabitBlock, HabitStatus } from '../types';
-import { activeTimeZone, dateKeyFor } from '../data/seed';
-import { EXERCISES, exerciseVideoURL, type Exercise } from '../data/exercises';
+import type { AppState, EquipmentTag, HabitBlock, HabitStatus, WorkoutLocation } from '../types';
+import { EQUIPMENT_META, GYM_GEAR, HOME_GEAR, activeTimeZone, dateKeyFor } from '../data/seed';
+import { EXERCISES, exerciseVideoURL, shuffleWorkout, type Exercise } from '../data/exercises';
 import { PlateVisual } from './PlateVisual';
 import {
   bmiCategory,
@@ -72,6 +75,42 @@ export function TodayTab({ state, updateState }: Props) {
   const lostPct = startKg > 0 ? (lostKg / startKg) * 100 : 0;
   const bmi = latest ? calcBMI(latest.weightKg, state.profile.heightCm) : null;
   const toTarget = latest ? Math.max(latest.weightKg - state.profile.targetWeightKg, 0) : 0;
+
+  const ownedSet = new Set<EquipmentTag>(['bodyweight', ...state.ownedEquipment]);
+
+  const switchLocation = (loc: WorkoutLocation) => {
+    const preset = loc === 'gym' ? [...GYM_GEAR] : [...HOME_GEAR];
+    const gearSet = new Set<EquipmentTag>(['bodyweight', ...preset]);
+    updateState((prev) => ({
+      ...prev,
+      workoutLocation: loc,
+      ownedEquipment: preset,
+      strengthPlan: shuffleWorkout('strength', new Set(prev.lockedExercises), loc, gearSet),
+      recoveryPlan: shuffleWorkout('recovery', new Set(prev.lockedExercises), loc, gearSet),
+    }));
+  };
+
+  const toggleGear = (tag: EquipmentTag) => {
+    if (tag === 'bodyweight') return;
+    updateState((prev) => {
+      const has = prev.ownedEquipment.includes(tag);
+      const nextGear: EquipmentTag[] = has
+        ? prev.ownedEquipment.filter((g) => g !== tag)
+        : [...prev.ownedEquipment, tag];
+      const gearSet = new Set<EquipmentTag>(['bodyweight', ...nextGear]);
+      return {
+        ...prev,
+        ownedEquipment: nextGear,
+        strengthPlan: shuffleWorkout('strength', new Set(prev.lockedExercises), prev.workoutLocation, gearSet),
+        recoveryPlan: shuffleWorkout('recovery', new Set(prev.lockedExercises), prev.workoutLocation, gearSet),
+      };
+    });
+  };
+
+  const shuffleTodayPlan = (kind: 'strength' | 'recovery') => {
+    const next = shuffleWorkout(kind, new Set(state.lockedExercises), state.workoutLocation, ownedSet);
+    updateState((prev) => (kind === 'strength' ? { ...prev, strengthPlan: next } : { ...prev, recoveryPlan: next }));
+  };
 
   const setHabit = (block: HabitBlock, status: HabitStatus) => {
     updateState((prev) => {
@@ -369,6 +408,75 @@ export function TodayTab({ state, updateState }: Props) {
                         .filter((e): e is Exercise => Boolean(e));
                       return (
                         <div className="col" style={{ gap: 8 }}>
+                          {/* Gym / Home & Equipment Selector */}
+                          <div
+                            className="col"
+                            style={{
+                              gap: 8,
+                              background: 'var(--surface-2)',
+                              border: '1px solid var(--border)',
+                              borderRadius: 10,
+                              padding: '8px 10px',
+                            }}
+                          >
+                            <div className="row between" style={{ gap: 6 }}>
+                              <div className="segmented" style={{ flex: 1 }}>
+                                <button
+                                  className={state.workoutLocation === 'gym' ? 'active' : ''}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    switchLocation('gym');
+                                  }}
+                                >
+                                  <span className="row" style={{ justifyContent: 'center', gap: 5 }}>
+                                    <Building2 size={13} /> Gym
+                                  </span>
+                                </button>
+                                <button
+                                  className={state.workoutLocation === 'home' ? 'active' : ''}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    switchLocation('home');
+                                  }}
+                                >
+                                  <span className="row" style={{ justifyContent: 'center', gap: 5 }}>
+                                    <Home size={13} /> Home
+                                  </span>
+                                </button>
+                              </div>
+                              <button
+                                className="btn btn-sm"
+                                title="Shuffle workout for selected gear"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  shuffleTodayPlan(block.kind === 'strength' ? 'strength' : 'recovery');
+                                }}
+                              >
+                                <Shuffle size={13} /> Shuffle
+                              </button>
+                            </div>
+                            <div className="row wrap" style={{ gap: 5 }}>
+                              {EQUIPMENT_META.filter((m) => state.workoutLocation === 'gym' || m.id !== 'machines').map((item) => {
+                                const active = ownedSet.has(item.id);
+                                return (
+                                  <button
+                                    key={item.id}
+                                    className={`chip ${active ? 'active' : ''}`}
+                                    style={{ fontSize: 11, padding: '4px 8px' }}
+                                    disabled={item.id === 'bodyweight'}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleGear(item.id);
+                                    }}
+                                  >
+                                    {active ? '✓ ' : ''}
+                                    {item.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
                           {block.kind === 'strength' && (
                             <div
                               className="small"
