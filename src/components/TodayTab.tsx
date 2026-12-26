@@ -50,7 +50,15 @@ import {
   activeTimeZone,
   dateKeyFor,
 } from '../data/seed';
-import { EXERCISES, exerciseVideoURL, shuffleWorkout, type Exercise } from '../data/exercises';
+import {
+  EXERCISES,
+  buildPrescribedSets,
+  exerciseVideoURL,
+  prescribeExercise,
+  shuffleWorkout,
+  type Exercise,
+  type ExerciseOverride,
+} from '../data/exercises';
 import { RECIPES } from '../data/recipes';
 import { exportJSONBackup } from '../utils/transfer';
 import { PlateVisual } from './PlateVisual';
@@ -84,6 +92,8 @@ export function TodayTab({ state, updateState }: Props) {
   const [customMealProtein, setCustomMealProtein] = useState('');
   const [customMealKcal, setCustomMealKcal] = useState('');
   const [showProteinQuick, setShowProteinQuick] = useState(false);
+  const [workoutOverrides, setWorkoutOverrides] = useState<Record<string, ExerciseOverride>>({});
+  const [adjustingExId, setAdjustingExId] = useState<string | null>(null);
   const [medDuration, setMedDuration] = useState(300); // 5 min default
   const [medLeft, setMedLeft] = useState(300);
   const [medRunning, setMedRunning] = useState(false);
@@ -93,6 +103,7 @@ export function TodayTab({ state, updateState }: Props) {
     drinks: AppState['drinks'];
     skincare: AppState['skincare'];
     mealLogs: AppState['mealLogs'];
+    workouts: AppState['workouts'];
   } | null>(null);
 
   useEffect(() => {
@@ -232,6 +243,56 @@ export function TodayTab({ state, updateState }: Props) {
     return { meal: 'lunch', proteinG: 45, kcal: 550 };
   };
 
+  const buildWorkoutSession = (
+    prev: AppState,
+    dayType: 'strength' | 'recovery',
+    ts: string,
+    overrides: Record<string, ExerciseOverride> = {}
+  ) => {
+    const ids = dayType === 'strength' ? prev.strengthPlan : prev.recoveryPlan;
+    const exercises = ids
+      .map((id) => EXERCISES.find((e) => e.id === id))
+      .filter((e): e is Exercise => Boolean(e));
+    const sessionId = `today-wo-${todayKey}-${dayType}`;
+    const priorWorkouts = prev.workouts.filter((w) => w.id !== sessionId);
+    const sets = buildPrescribedSets(exercises, priorWorkouts, overrides);
+    const adjustedCount = Object.values(overrides).filter(
+      (o) => o && (o.skipped || o.reps !== undefined || o.loadKg !== undefined || o.minutes !== undefined)
+    ).length;
+    return {
+      id: sessionId,
+      date: ts,
+      dayType,
+      durationMinutes: dayType === 'strength' ? 35 : 30,
+      notes: adjustedCount > 0 ? `Logged from Today (${adjustedCount} adjusted)` : 'Hit prescribed targets (logged from Today)',
+      sets,
+    };
+  };
+
+  const completeWorkoutFromToday = (block: HabitBlock, overrides: Record<string, ExerciseOverride>) => {
+    const dayType: 'strength' | 'recovery' = block.kind === 'strength' ? 'strength' : 'recovery';
+    const ts = entryIso();
+    updateState((prev) => {
+      const session = buildWorkoutSession(prev, dayType, ts, overrides);
+      const rest = prev.workouts.filter((w) => w.id !== session.id);
+      return {
+        ...prev,
+        workouts: [session, ...rest],
+        habitLogs: {
+          ...prev.habitLogs,
+          [`${block.id}|${todayKey}`]: {
+            habitID: block.id,
+            dateKey: todayKey,
+            status: 'done',
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      };
+    });
+    setAdjustingExId(null);
+    setExpandedId(null);
+  };
+
   const markBlocksDone = (blocks: HabitBlock[], label: string) => {
     if (blocks.length === 0) return;
     const nowIso = entryIso();
@@ -241,12 +302,14 @@ export function TodayTab({ state, updateState }: Props) {
       drinks: state.drinks,
       skincare: state.skincare,
       mealLogs: state.mealLogs ?? {},
+      workouts: state.workouts,
     });
     updateState((prev) => {
       const nextLogs = { ...prev.habitLogs };
       let nextDrinks = prev.drinks;
       const nextSkincare = { ...prev.skincare };
       let nextDayMeals = [...(prev.mealLogs?.[todayKey] ?? [])];
+      let nextWorkouts = [...prev.workouts];
 
       for (const block of blocks) {
         nextLogs[`${block.id}|${todayKey}`] = {
@@ -288,6 +351,15 @@ export function TodayTab({ state, updateState }: Props) {
               },
             ];
           }
+        } else if (block.kind === 'strength' || block.kind === 'recovery') {
+          const dayType: 'strength' | 'recovery' = block.kind === 'strength' ? 'strength' : 'recovery';
+          const alreadyLoggedToday = nextWorkouts.some(
+            (w) => w.dayType === dayType && dateKeyFor(new Date(w.date), tz) === todayKey
+          );
+          if (!alreadyLoggedToday) {
+            const session = buildWorkoutSession({ ...prev, workouts: nextWorkouts }, dayType, nowIso);
+            nextWorkouts = [session, ...nextWorkouts];
+          }
         } else if (block.kind === 'skincareAM' || block.kind === 'skincarePM') {
           const period: 'AM' | 'PM' = block.kind === 'skincareAM' ? 'AM' : 'PM';
           const required = period === 'AM' ? SKINCARE_AM : SKINCARE_PM;
@@ -307,6 +379,7 @@ export function TodayTab({ state, updateState }: Props) {
         drinks: nextDrinks,
         skincare: nextSkincare,
         mealLogs: { ...(prev.mealLogs ?? {}), [todayKey]: nextDayMeals },
+        workouts: nextWorkouts,
       };
     });
   };
@@ -321,6 +394,7 @@ export function TodayTab({ state, updateState }: Props) {
       drinks: snap.drinks,
       skincare: snap.skincare,
       mealLogs: snap.mealLogs,
+      workouts: snap.workouts,
     }));
   };
 
@@ -331,6 +405,7 @@ export function TodayTab({ state, updateState }: Props) {
       let nextDrinks = prev.drinks;
       const nextSkincare = { ...prev.skincare };
       let nextDayMeals = [...(prev.mealLogs?.[todayKey] ?? [])];
+      let nextWorkouts = [...prev.workouts];
       if (block.kind === 'water') {
         const drinkId = `water-${todayKey}-${block.id}`;
         if (status === 'done') {
@@ -372,6 +447,20 @@ export function TodayTab({ state, updateState }: Props) {
         } else {
           nextDayMeals = nextDayMeals.filter((m) => m.id !== autoId);
         }
+      } else if (block.kind === 'strength' || block.kind === 'recovery') {
+        const dayType: 'strength' | 'recovery' = block.kind === 'strength' ? 'strength' : 'recovery';
+        const sessionId = `today-wo-${todayKey}-${dayType}`;
+        if (status === 'done') {
+          const alreadyLoggedToday = nextWorkouts.some(
+            (w) => w.dayType === dayType && dateKeyFor(new Date(w.date), tz) === todayKey
+          );
+          if (!alreadyLoggedToday) {
+            const session = buildWorkoutSession(prev, dayType, ts, workoutOverrides);
+            nextWorkouts = [session, ...nextWorkouts.filter((w) => w.id !== sessionId)];
+          }
+        } else {
+          nextWorkouts = nextWorkouts.filter((w) => w.id !== sessionId);
+        }
       } else if (block.kind === 'skincareAM' || block.kind === 'skincarePM') {
         const period: 'AM' | 'PM' = block.kind === 'skincareAM' ? 'AM' : 'PM';
         const required = period === 'AM' ? SKINCARE_AM : SKINCARE_PM;
@@ -396,6 +485,7 @@ export function TodayTab({ state, updateState }: Props) {
         drinks: nextDrinks,
         skincare: nextSkincare,
         mealLogs: { ...(prev.mealLogs ?? {}), [todayKey]: nextDayMeals },
+        workouts: nextWorkouts,
         habitLogs: {
           ...prev.habitLogs,
           [`${block.id}|${todayKey}`]: {
@@ -1275,50 +1365,206 @@ export function TodayTab({ state, updateState }: Props) {
                               </span>
                             </div>
                           )}
-                          {list.map((ex, idx) => (
-                            <div
-                              key={ex.id}
-                              className="col"
-                              style={{
-                                gap: 3,
-                                background: 'var(--surface-2)',
-                                border: '1px solid var(--border)',
-                                borderRadius: 10,
-                                padding: '8px 10px',
-                              }}
-                            >
-                              <div className="row between" style={{ gap: 6 }}>
-                                <strong style={{ fontSize: 13 }}>
-                                  {idx + 1}. {ex.name}
-                                </strong>
-                                <a
-                                  href={exerciseVideoURL(ex)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="btn btn-sm"
-                                  style={{ textDecoration: 'none', padding: '3px 7px', fontSize: 11 }}
-                                  onClick={(e) => e.stopPropagation()}
+                          {(() => {
+                            const dayType: 'strength' | 'recovery' = block.kind === 'strength' ? 'strength' : 'recovery';
+                            const sessionId = `today-wo-${todayKey}-${dayType}`;
+                            const priorWorkouts = state.workouts.filter((w) => w.id !== sessionId);
+                            return (
+                              <>
+                                {list.map((ex, idx) => {
+                                  const target = prescribeExercise(ex, priorWorkouts);
+                                  const ov = workoutOverrides[ex.id];
+                                  const isAdjOpen = adjustingExId === ex.id;
+                                  const isSkipped = Boolean(ov?.skipped);
+                                  const shownReps = ov?.reps ?? target.reps;
+                                  const shownLoad = ov?.loadKg ?? target.loadKg;
+                                  const shownMin = ov?.minutes ?? target.minutes;
+                                  const wasAdjusted = Boolean(
+                                    ov && (ov.skipped || ov.reps !== undefined || ov.loadKg !== undefined || ov.minutes !== undefined)
+                                  );
+
+                                  return (
+                                    <div
+                                      key={ex.id}
+                                      className="col"
+                                      style={{
+                                        gap: 5,
+                                        background: 'var(--surface-2)',
+                                        border: isSkipped
+                                          ? '1px solid var(--orange)'
+                                          : wasAdjusted
+                                            ? '1px solid var(--accent)'
+                                            : '1px solid var(--border)',
+                                        borderRadius: 10,
+                                        padding: '9px 10px',
+                                        opacity: isSkipped ? 0.72 : 1,
+                                      }}
+                                    >
+                                      <div className="row between" style={{ gap: 6 }}>
+                                        <strong style={{ fontSize: 13 }}>
+                                          {idx + 1}. {ex.name}
+                                        </strong>
+                                        <div className="row" style={{ gap: 5, flexShrink: 0 }}>
+                                          <button
+                                            className="btn btn-sm"
+                                            style={{ padding: '3px 7px', fontSize: 11 }}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setAdjustingExId(isAdjOpen ? null : ex.id);
+                                            }}
+                                          >
+                                            {isAdjOpen ? 'Close' : wasAdjusted ? 'Edited' : 'Adjust'}
+                                          </button>
+                                          <a
+                                            href={exerciseVideoURL(ex)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="btn btn-sm"
+                                            style={{ textDecoration: 'none', padding: '3px 7px', fontSize: 11 }}
+                                            onClick={(e) => e.stopPropagation()}
+                                          >
+                                            <Video size={12} /> Video
+                                          </a>
+                                        </div>
+                                      </div>
+
+                                      <div className="row between small" style={{ gap: 6, flexWrap: 'wrap' }}>
+                                        <span style={{ color: isSkipped ? 'var(--orange)' : 'var(--accent)', fontWeight: 700 }}>
+                                          {isSkipped
+                                            ? 'Skipped today'
+                                            : ex.defaultMinutes > 0
+                                              ? `Target: ${shownMin} min · ${ex.tempo}`
+                                              : `Target: ${target.sets} × ${shownReps} reps @ ${
+                                                  shownLoad > 0
+                                                    ? `${shownLoad} kg (${Math.round(shownLoad * 2.2)} lb)`
+                                                    : 'Bodyweight'
+                                                }`}
+                                        </span>
+                                        <span style={{ fontSize: 11, color: wasAdjusted ? 'var(--orange)' : 'var(--green)', fontWeight: 600 }}>
+                                          {isSkipped ? 'Skipped' : wasAdjusted ? 'Adjusted' : 'Hit Target ✓'}
+                                        </span>
+                                      </div>
+
+                                      <div className="small muted" style={{ fontSize: 11.5 }}>
+                                        {target.note}
+                                        {ex.defaultMinutes === 0 && ` · Rest ${ex.restSeconds}s`}
+                                      </div>
+
+                                      {isAdjOpen && (
+                                        <div
+                                          className="col"
+                                          style={{
+                                            gap: 6,
+                                            paddingTop: 6,
+                                            borderTop: '1px solid var(--border)',
+                                          }}
+                                          onClick={(e) => e.stopPropagation()}
+                                        >
+                                          <span className="small muted" style={{ fontSize: 11.5 }}>
+                                            Couldn&apos;t hit the target? Enter what you actually did:
+                                          </span>
+                                          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                                            {ex.defaultMinutes > 0 ? (
+                                              <>
+                                                <input
+                                                  className="input"
+                                                  type="number"
+                                                  inputMode="numeric"
+                                                  style={{ width: 82, padding: '6px 8px', fontSize: 12.5 }}
+                                                  value={shownMin}
+                                                  onChange={(e) =>
+                                                    setWorkoutOverrides((prev) => ({
+                                                      ...prev,
+                                                      [ex.id]: { ...prev[ex.id], minutes: Number(e.target.value) || 0, skipped: false },
+                                                    }))
+                                                  }
+                                                />
+                                                <span className="small muted">min</span>
+                                              </>
+                                            ) : (
+                                              <>
+                                                <input
+                                                  className="input"
+                                                  type="number"
+                                                  inputMode="numeric"
+                                                  style={{ width: 68, padding: '6px 8px', fontSize: 12.5 }}
+                                                  value={shownReps}
+                                                  onChange={(e) =>
+                                                    setWorkoutOverrides((prev) => ({
+                                                      ...prev,
+                                                      [ex.id]: { ...prev[ex.id], reps: Number(e.target.value) || 0, skipped: false },
+                                                    }))
+                                                  }
+                                                />
+                                                <span className="small muted">reps</span>
+                                                <input
+                                                  className="input"
+                                                  type="number"
+                                                  inputMode="decimal"
+                                                  step="0.5"
+                                                  style={{ width: 74, padding: '6px 8px', fontSize: 12.5 }}
+                                                  value={shownLoad}
+                                                  onChange={(e) =>
+                                                    setWorkoutOverrides((prev) => ({
+                                                      ...prev,
+                                                      [ex.id]: { ...prev[ex.id], loadKg: Number(e.target.value) || 0, skipped: false },
+                                                    }))
+                                                  }
+                                                />
+                                                <span className="small muted">kg</span>
+                                              </>
+                                            )}
+                                            <button
+                                              className="btn btn-sm"
+                                              style={{ padding: '5px 8px', fontSize: 11.5 }}
+                                              onClick={() =>
+                                                setWorkoutOverrides((prev) => ({
+                                                  ...prev,
+                                                  [ex.id]: { ...prev[ex.id], skipped: !isSkipped },
+                                                }))
+                                              }
+                                            >
+                                              {isSkipped ? 'Undo Skip' : 'Skip'}
+                                            </button>
+                                            {wasAdjusted && (
+                                              <button
+                                                className="btn btn-sm"
+                                                style={{ padding: '5px 8px', fontSize: 11.5 }}
+                                                onClick={() =>
+                                                  setWorkoutOverrides((prev) => {
+                                                    const copy = { ...prev };
+                                                    delete copy[ex.id];
+                                                    return copy;
+                                                  })
+                                                }
+                                              >
+                                                Reset
+                                              </button>
+                                            )}
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+
+                                <button
+                                  className="btn btn-primary"
+                                  style={{ width: '100%', marginTop: 2 }}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    completeWorkoutFromToday(block, workoutOverrides);
+                                  }}
                                 >
-                                  <Video size={12} /> Video
-                                </a>
-                              </div>
-                              <div className="small" style={{ color: 'var(--accent)', fontWeight: 600 }}>
-                                {ex.defaultMinutes > 0
-                                  ? `${ex.defaultMinutes} min · ${ex.tempo}`
-                                  : `${ex.defaultSets} × ${ex.repRange} @ ${
-                                      ex.defaultLoadKg > 0
-                                        ? `${ex.defaultLoadKg} kg (${Math.round(ex.defaultLoadKg * 2.2)} lb)`
-                                        : 'Bodyweight'
-                                    } · Tempo ${ex.tempo} · Rest ${ex.restSeconds}s`}
-                              </div>
-                              <div className="small muted">{ex.progressionRule}</div>
-                            </div>
-                          ))}
-                          {block.kind === 'strength' && (
-                            <div className="small muted">
-                              <strong>Double Progression:</strong> Pick a load with ~2 reps in reserve. Add +1 rep each session until you hit the top of the rep range cleanly, then add +2 kg and reset to the bottom of the range.
-                            </div>
-                          )}
+                                  <CheckCircle2 size={16} />
+                                  {status === 'done' ? 'Update Workout Log & Close' : 'Mark Workout Done & Save to Log'}
+                                </button>
+                                <div className="small muted" style={{ fontSize: 11.5 }}>
+                                  Hit all target numbers? Just tap Done above — no typing needed. It saves directly to your Workouts Log and auto-progresses next session.
+                                </div>
+                              </>
+                            );
+                          })()}
                         </div>
                       );
                     })()

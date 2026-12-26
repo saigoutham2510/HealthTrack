@@ -1,4 +1,4 @@
-import type { EquipmentTag, WorkoutDayType, WorkoutLocation } from '../types';
+import type { EquipmentTag, WorkoutDayType, WorkoutLocation, WorkoutSession, WorkoutSetEntry } from '../types';
 
 export type TrainingStyle =
   | 'Science-Based Hypertrophy'
@@ -811,4 +811,86 @@ export function shuffleWorkout(
     if (extras.length > 0) result.push(extras[Math.floor(Math.random() * extras.length)]);
   }
   return result.map((e) => e.id);
+}
+
+export interface PrescribedTarget {
+  sets: number;
+  reps: number;
+  loadKg: number;
+  minutes: number;
+  note: string;
+}
+
+export interface ExerciseOverride {
+  reps?: number;
+  loadKg?: number;
+  minutes?: number;
+  skipped?: boolean;
+}
+
+/**
+ * Auto-calculates today's target sets/reps/load (or minutes) from the last completed session
+ * using double progression (+1 rep until top of range, then +2 kg).
+ */
+export function prescribeExercise(ex: Exercise, workouts: WorkoutSession[]): PrescribedTarget {
+  const sets = Math.max(ex.defaultSets, 1);
+  let reps = ex.defaultReps;
+  let loadKg = ex.defaultLoadKg;
+  let minutes = ex.defaultMinutes;
+  let note = 'Trainer starting target';
+
+  for (const s of workouts) {
+    const doneSets = s.sets.filter((x) => x.exerciseID === ex.id && x.completed);
+    if (!doneSets.length) continue;
+    if (ex.defaultMinutes > 0) {
+      minutes = Math.min(doneSets[0].durationMinutes + 2, ex.defaultMinutes + 15);
+      note = `Last: ${doneSets[0].durationMinutes} min → +2 min progression`;
+    } else {
+      const top = doneSets.reduce((b, c) => (c.loadKg > b.loadKg || c.reps > b.reps ? c : b), doneSets[0]);
+      if (top.reps >= ex.defaultReps + 2 && top.loadKg > 0) {
+        reps = Math.max(ex.defaultReps - 2, 8);
+        loadKg = top.loadKg + 2;
+        note = `Last: ${top.reps} reps @ ${top.loadKg} kg → bump to ${loadKg} kg`;
+      } else {
+        reps = top.reps + 1;
+        loadKg = top.loadKg;
+        note = `Last: ${top.reps} reps @ ${loadKg} kg → +1 rep target`;
+      }
+    }
+    break;
+  }
+
+  return { sets, reps, loadKg, minutes, note };
+}
+
+/**
+ * Builds a complete WorkoutSetEntry[] from the prescribed plan + any optional per-exercise adjustments.
+ */
+export function buildPrescribedSets(
+  exercises: Exercise[],
+  workouts: WorkoutSession[],
+  overrides: Record<string, ExerciseOverride> = {}
+): WorkoutSetEntry[] {
+  const flat: WorkoutSetEntry[] = [];
+  exercises.forEach((ex, order) => {
+    const target = prescribeExercise(ex, workouts);
+    const ov = overrides[ex.id];
+    const skipped = Boolean(ov?.skipped);
+    const reps = ov?.reps !== undefined ? Math.max(0, ov.reps) : target.reps;
+    const loadKg = ov?.loadKg !== undefined ? Math.max(0, ov.loadKg) : target.loadKg;
+    const minutes = ov?.minutes !== undefined ? Math.max(0, ov.minutes) : target.minutes;
+    for (let idx = 0; idx < target.sets; idx++) {
+      flat.push({
+        exerciseID: ex.id,
+        exerciseName: ex.name,
+        exerciseOrder: order,
+        setIndex: idx,
+        reps,
+        loadKg,
+        durationMinutes: minutes,
+        completed: !skipped,
+      });
+    }
+  });
+  return flat;
 }
