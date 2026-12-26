@@ -2,7 +2,7 @@
 
 **Live App (PWA):** https://saigoutham2510.github.io/HealthTrack/
 
-A single-user, **100% local-only** health & fitness tracker (**zero backend, zero database server, zero login/OAuth, zero cloud sync**) designed for iPhone — installable straight from Safari via **Share → Add to Home Screen** (just like `jade`), plus the native SwiftUI Xcode project preserved under `ios/`.
+A single-user, **100% local-only** health & fitness tracker (**zero backend, zero database server, zero login/OAuth, zero cloud sync**) designed for iPhone — installable straight from Safari via **Share → Add to Home Screen** (just like `jade`).
 
 ## Features
 - **Direct-to-Today Dashboard:** Pre-seeded baseline profile (33 M, 173 cm, 99.0 kg start, 98.4 kg latest, 75.0 kg target, 0.5–1.0 kg/wk pace, 1.6–2.0 g/kg protein, 500–750 kcal deficit guardrail never below RMR or 1,200 kcal, Indian Non-Veg default, `America/Chicago` or device time zone) — all editable in **Settings**.
@@ -17,6 +17,3 @@ A single-user, **100% local-only** health & fitness tracker (**zero backend, zer
 npm install
 npm run dev
 ```
-
-## Native SwiftUI Project
-The native iOS 17+ SwiftUI + SwiftData + HealthKit Xcode project is also included in [`ios/`](./ios/).
