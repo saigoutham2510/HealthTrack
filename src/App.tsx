@@ -10,7 +10,7 @@ import { DrinksTab } from './components/DrinksTab';
 import { ProgressTab } from './components/ProgressTab';
 import { SettingsModal } from './components/SettingsModal';
 
-type Tab = 'today' | 'workouts' | 'recipes' | 'drinks' | 'progress';
+type Tab = 'today' | 'workouts' | 'recipes' | 'drinks' | 'progress' | 'settings';
 
 const TABS: { id: Tab; label: string; title: string; icon: typeof Sun }[] = [
   { id: 'today', label: 'Today', title: 'HealthTrack', icon: Sun },
@@ -18,6 +18,7 @@ const TABS: { id: Tab; label: string; title: string; icon: typeof Sun }[] = [
   { id: 'recipes', label: 'Recipes', title: 'Recipes', icon: UtensilsCrossed },
   { id: 'drinks', label: 'Drinks', title: 'Drinks', icon: Droplets },
   { id: 'progress', label: 'Progress', title: 'Progress', icon: TrendingUp },
+  { id: 'settings', label: 'Settings', title: 'Settings', icon: Settings },
 ];
 
 export default function App() {
@@ -26,7 +27,6 @@ export default function App() {
     return { ...loaded, weeklySnapshots: buildAutoWeeklySnapshots(loaded) };
   });
   const [tab, setTab] = useState<Tab>('today');
-  const [showSettings, setShowSettings] = useState(false);
   const firedRef = useRef<Set<string>>(new Set());
   const stateRef = useRef<AppState>(state);
   const snapshotTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -135,9 +135,6 @@ export default function App() {
           )}
           <h1>{activeTab.title}</h1>
         </div>
-        <button className="icon-btn" aria-label="Settings" onClick={() => setShowSettings(true)}>
-          <Settings size={19} />
-        </button>
       </header>
 
       <main>
@@ -146,6 +143,7 @@ export default function App() {
         {tab === 'recipes' && <RecipesTab state={state} updateState={updateState} />}
         {tab === 'drinks' && <DrinksTab state={state} updateState={updateState} />}
         {tab === 'progress' && <ProgressTab state={state} updateState={updateState} />}
+        {tab === 'settings' && <SettingsModal state={state} updateState={updateState} fullPage />}
       </main>
 
       <nav className="tab-bar" aria-label="Main navigation">
@@ -166,13 +164,6 @@ export default function App() {
         </div>
       </nav>
 
-      {showSettings && (
-        <SettingsModal
-          state={state}
-          updateState={updateState}
-          onClose={() => setShowSettings(false)}
-        />
-      )}
     </div>
   );
 }

@@ -9,10 +9,11 @@ import { APP_VERSION } from '../version';
 interface Props {
   state: AppState;
   updateState: (fn: (prev: AppState) => AppState) => void;
-  onClose: () => void;
+  onClose?: () => void;
+  fullPage?: boolean;
 }
 
-export function SettingsModal({ state, updateState, onClose }: Props) {
+export function SettingsModal({ state, updateState, onClose, fullPage = false }: Props) {
   const [msg, setMsg] = useState<string | null>(null);
   const [timeErrors, setTimeErrors] = useState<Record<string, string | null>>({});
   const [notifStatus, setNotifStatus] = useState<string>(
@@ -78,17 +79,24 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
     updateState((prev) => ({ ...prev, habits: [...prev.habits, newBlock] }));
   };
 
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="row between">
-          <h2 style={{ margin: 0 }}>Settings</h2>
+  const content = (
+    <>
+      <div className="row between">
+        <h2 style={{ margin: 0 }}>Settings</h2>
+        {!fullPage && (
           <button className="btn-ghost" onClick={onClose}>
             <X size={20} />
           </button>
-        </div>
+        )}
+      </div>
 
-        {/* Appearance */}
+      {/* Version */}
+      <div className="row between small muted" style={{ marginBottom: 16, paddingBottom: 10, borderBottom: '1px solid var(--border)' }}>
+        <span>HealthTrack</span>
+        <span>v{APP_VERSION}</span>
+      </div>
+
+      {/* Appearance */}
         <div className="card col" style={{ gap: 10 }}>
           <h3 style={{ margin: 0 }}>Appearance &amp; Units</h3>
           <div className="segmented" style={{ width: '100%' }}>
@@ -441,12 +449,17 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
             Reset All Data
           </button>
         </div>
+      </>
+    );
 
-        {/* Version */}
-        <div className="row between small muted" style={{ marginTop: 16, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-          <span>HealthTrack</span>
-          <span>v{APP_VERSION}</span>
-        </div>
+  return fullPage ? (
+    <div style={{ gap: 0 }} onClick={(e) => e.stopPropagation()}>
+      {content}
+    </div>
+  ) : (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+        {content}
       </div>
     </div>
   );
