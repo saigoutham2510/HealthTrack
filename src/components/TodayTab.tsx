@@ -21,7 +21,16 @@ import {
   Shield,
 } from 'lucide-react';
 import type { AppState, EquipmentTag, HabitBlock, HabitKind, HabitStatus, WorkoutLocation } from '../types';
-import { EQUIPMENT_META, GYM_GEAR, HOME_GEAR, activeTimeZone, dateKeyFor } from '../data/seed';
+import {
+  EQUIPMENT_META,
+  GYM_GEAR,
+  HOME_GEAR,
+  SKINCARE_AM,
+  SKINCARE_AM_OPTIONAL,
+  SKINCARE_PM,
+  activeTimeZone,
+  dateKeyFor,
+} from '../data/seed';
 import { EXERCISES, exerciseVideoURL, shuffleWorkout, type Exercise } from '../data/exercises';
 import { PlateVisual } from './PlateVisual';
 import {
@@ -718,6 +727,90 @@ export function TodayTab({ state, updateState }: Props) {
                           <strong style={{ color: 'var(--blue)', whiteSpace: 'nowrap' }}>
                             {(waterML / 1000).toFixed(1)} / {(state.waterGoalML / 1000).toFixed(1)} L
                           </strong>
+                        </div>
+                      );
+                    })()
+                  ) : block.kind === 'skincareAM' || block.kind === 'skincarePM' ? (
+                    (() => {
+                      const period: 'AM' | 'PM' = block.kind === 'skincareAM' ? 'AM' : 'PM';
+                      const required = period === 'AM' ? SKINCARE_AM : SKINCARE_PM;
+                      const steps =
+                        period === 'AM'
+                          ? [
+                              { name: SKINCARE_AM[0], hint: 'Gentle cleanser · 30s lukewarm rinse' },
+                              { name: SKINCARE_AM[1], hint: 'Lightweight oil-free moisturizer' },
+                              { name: SKINCARE_AM[2], hint: 'Broad-spectrum SPF 30+ · 2 finger lengths' },
+                              { name: SKINCARE_AM_OPTIONAL, hint: 'Optional antioxidant glow boost before SPF' },
+                            ]
+                          : [
+                              { name: SKINCARE_PM[0], hint: 'Wash off sunscreen, sweat & oil thoroughly' },
+                              { name: SKINCARE_PM[1], hint: 'Pea-sized retinoid or niacinamide on dry skin' },
+                              { name: SKINCARE_PM[2], hint: 'Barrier-repair night moisturizer' },
+                            ];
+                      const skinKey = `${todayKey}|${period}`;
+                      const doneSet = new Set(state.skincare[skinKey]?.completedSteps ?? []);
+                      const reqDone = required.filter((r) => doneSet.has(r)).length;
+
+                      const toggleStep = (stepName: string) => {
+                        const nextSet = new Set(doneSet);
+                        if (nextSet.has(stepName)) nextSet.delete(stepName);
+                        else nextSet.add(stepName);
+                        const complete = required.every((r) => nextSet.has(r));
+                        updateState((prev) => ({
+                          ...prev,
+                          skincare: {
+                            ...prev.skincare,
+                            [skinKey]: { dateKey: todayKey, period, completedSteps: [...nextSet] },
+                          },
+                          habitLogs: {
+                            ...prev.habitLogs,
+                            [`${block.id}|${todayKey}`]: {
+                              habitID: block.id,
+                              dateKey: todayKey,
+                              status: complete ? 'done' : 'pending',
+                              updatedAt: new Date().toISOString(),
+                            },
+                          },
+                        }));
+                      };
+
+                      return (
+                        <div className="skin-card">
+                          <div className="row between small">
+                            <strong style={{ color: period === 'AM' ? 'var(--orange)' : 'var(--purple)' }}>
+                              {period === 'AM' ? 'AM Protection Steps' : 'PM Repair Steps'}
+                            </strong>
+                            <span className="muted">
+                              {reqDone}/{required.length} core done
+                            </span>
+                          </div>
+                          {steps.map((s, idx) => {
+                            const checked = doneSet.has(s.name);
+                            return (
+                              <button
+                                key={s.name}
+                                className={`skin-step ${checked ? 'done' : ''}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleStep(s.name);
+                                }}
+                              >
+                                {checked ? (
+                                  <CheckCircle2 size={18} color="var(--green)" style={{ flexShrink: 0 }} />
+                                ) : (
+                                  <Circle size={18} color="var(--muted)" style={{ flexShrink: 0 }} />
+                                )}
+                                <div className="col" style={{ gap: 1, minWidth: 0 }}>
+                                  <span style={{ fontSize: 13, fontWeight: 600 }}>
+                                    {idx + 1}. {s.name}
+                                  </span>
+                                  <span className="small muted" style={{ fontSize: 11.5 }}>
+                                    {s.hint}
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
                         </div>
                       );
                     })()
