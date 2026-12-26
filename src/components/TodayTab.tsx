@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
   CheckCircle2,
+  CheckCheck,
+  Clock,
   Circle,
   Flame,
   MinusCircle,
@@ -58,11 +60,32 @@ export function TodayTab({ state, updateState }: Props) {
   const [weightMsg, setWeightMsg] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [checklistFilter, setChecklistFilter] = useState<'all' | 'pending' | 'done'>('all');
+  const [bulkUndo, setBulkUndo] = useState<{
+    label: string;
+    habitLogs: AppState['habitLogs'];
+    drinks: AppState['drinks'];
+    skincare: AppState['skincare'];
+  } | null>(null);
 
   const now = new Date();
   const tz = activeTimeZone(state.profile);
   const todayKey = dateKeyFor(now, tz);
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const nowMinutes = (() => {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(now);
+      const h = Number(parts.find((p) => p.type === 'hour')?.value);
+      const m = Number(parts.find((p) => p.type === 'minute')?.value);
+      if (Number.isFinite(h) && Number.isFinite(m)) return h * 60 + m;
+    } catch {
+      // fall back to local clock
+    }
+    return now.getHours() * 60 + now.getMinutes();
+  })();
 
   const todaysBlocks = state.habits
     .filter((h) => isScheduledOn(h, now))
@@ -71,6 +94,8 @@ export function TodayTab({ state, updateState }: Props) {
   const doneCount = todaysBlocks.filter((h) => getHabitStatus(state, h.id, todayKey) === 'done').length;
   const skippedCount = todaysBlocks.filter((h) => getHabitStatus(state, h.id, todayKey) === 'skipped').length;
   const pendingCount = todaysBlocks.length - doneCount - skippedCount;
+  const pendingAll = todaysBlocks.filter((h) => getHabitStatus(state, h.id, todayKey) === 'pending');
+  const pendingUntilNow = pendingAll.filter((h) => h.startMinutes <= nowMinutes);
   const pct = todaysBlocks.length ? doneCount / todaysBlocks.length : 0;
   const streak = overallStreaks(state);
 
@@ -129,9 +154,83 @@ export function TodayTab({ state, updateState }: Props) {
     updateState((prev) => (kind === 'strength' ? { ...prev, strengthPlan: next } : { ...prev, recoveryPlan: next }));
   };
 
+  const markBlocksDone = (blocks: HabitBlock[], label: string) => {
+    if (blocks.length === 0) return;
+    const nowIso = new Date().toISOString();
+    setBulkUndo({
+      label,
+      habitLogs: state.habitLogs,
+      drinks: state.drinks,
+      skincare: state.skincare,
+    });
+    updateState((prev) => {
+      const nextLogs = { ...prev.habitLogs };
+      let nextDrinks = prev.drinks;
+      const nextSkincare = { ...prev.skincare };
+
+      for (const block of blocks) {
+        nextLogs[`${block.id}|${todayKey}`] = {
+          habitID: block.id,
+          dateKey: todayKey,
+          status: 'done',
+          updatedAt: nowIso,
+        };
+        if (block.kind === 'water') {
+          const drinkId = `water-${todayKey}-${block.id}`;
+          if (!nextDrinks.some((d) => d.id === drinkId)) {
+            nextDrinks = [
+              {
+                id: drinkId,
+                date: nowIso,
+                type: 'water',
+                count: 1,
+                volumeML: 500,
+                kcal: 0,
+                isAlcohol: false,
+                note: block.title,
+              },
+              ...nextDrinks,
+            ];
+          }
+        } else if (block.kind === 'skincareAM' || block.kind === 'skincarePM') {
+          const period: 'AM' | 'PM' = block.kind === 'skincareAM' ? 'AM' : 'PM';
+          const required = period === 'AM' ? SKINCARE_AM : SKINCARE_PM;
+          const skinKey = `${todayKey}|${period}`;
+          const existing = nextSkincare[skinKey]?.completedSteps ?? [];
+          nextSkincare[skinKey] = {
+            dateKey: todayKey,
+            period,
+            completedSteps: [...new Set([...existing, ...required])],
+          };
+        }
+      }
+
+      return {
+        ...prev,
+        habitLogs: nextLogs,
+        drinks: nextDrinks,
+        skincare: nextSkincare,
+      };
+    });
+  };
+
+  const undoBulkMark = () => {
+    if (!bulkUndo) return;
+    const snap = bulkUndo;
+    setBulkUndo(null);
+    updateState((prev) => ({
+      ...prev,
+      habitLogs: snap.habitLogs,
+      drinks: snap.drinks,
+      skincare: snap.skincare,
+    }));
+  };
+
   const setHabit = (block: HabitBlock, status: HabitStatus) => {
+    setBulkUndo(null);
     updateState((prev) => {
       let nextDrinks = prev.drinks;
+      const nextSkincare = { ...prev.skincare };
       if (block.kind === 'water') {
         const drinkId = `water-${todayKey}-${block.id}`;
         if (status === 'done') {
@@ -153,10 +252,29 @@ export function TodayTab({ state, updateState }: Props) {
         } else {
           nextDrinks = prev.drinks.filter((d) => d.id !== drinkId);
         }
+      } else if (block.kind === 'skincareAM' || block.kind === 'skincarePM') {
+        const period: 'AM' | 'PM' = block.kind === 'skincareAM' ? 'AM' : 'PM';
+        const required = period === 'AM' ? SKINCARE_AM : SKINCARE_PM;
+        const skinKey = `${todayKey}|${period}`;
+        if (status === 'done') {
+          const existing = nextSkincare[skinKey]?.completedSteps ?? [];
+          nextSkincare[skinKey] = {
+            dateKey: todayKey,
+            period,
+            completedSteps: [...new Set([...existing, ...required])],
+          };
+        } else {
+          nextSkincare[skinKey] = {
+            dateKey: todayKey,
+            period,
+            completedSteps: [],
+          };
+        }
       }
       return {
         ...prev,
         drinks: nextDrinks,
+        skincare: nextSkincare,
         habitLogs: {
           ...prev.habitLogs,
           [`${block.id}|${todayKey}`]: {
@@ -432,6 +550,61 @@ export function TodayTab({ state, updateState }: Props) {
             ))}
           </div>
         </div>
+        {(pendingAll.length > 0 || bulkUndo) && (
+          <div className="col" style={{ gap: 8, marginBottom: 10 }}>
+            {pendingAll.length > 0 && (
+              <div className="row" style={{ gap: 8 }}>
+                <button
+                  className="btn btn-sm"
+                  style={{ flex: 1, justifyContent: 'center' }}
+                  disabled={pendingUntilNow.length === 0}
+                  onClick={() =>
+                    markBlocksDone(
+                      pendingUntilNow,
+                      `Marked ${pendingUntilNow.length} item${pendingUntilNow.length === 1 ? '' : 's'} done up to ${formatMinutes(nowMinutes)}`
+                    )
+                  }
+                >
+                  <Clock size={14} />
+                  Done until {formatMinutes(nowMinutes)} ({pendingUntilNow.length})
+                </button>
+                <button
+                  className="btn btn-primary btn-sm"
+                  style={{ flex: 1, justifyContent: 'center' }}
+                  onClick={() =>
+                    markBlocksDone(
+                      pendingAll,
+                      `Marked all ${pendingAll.length} remaining item${pendingAll.length === 1 ? '' : 's'} done`
+                    )
+                  }
+                >
+                  <CheckCheck size={14} />
+                  All Done ({pendingAll.length})
+                </button>
+              </div>
+            )}
+            {bulkUndo && (
+              <div
+                className="row between small"
+                style={{
+                  padding: '7px 10px',
+                  borderRadius: 10,
+                  background: 'var(--green-soft)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                <span style={{ color: 'var(--green)', fontWeight: 600 }}>✓ {bulkUndo.label}</span>
+                <button
+                  className="btn btn-sm"
+                  style={{ padding: '4px 9px', fontSize: 11.5 }}
+                  onClick={undoBulkMark}
+                >
+                  <RotateCcw size={12} /> Undo
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {visibleBlocks.length === 0 && (
           <div className="muted" style={{ padding: '8px 0' }}>
             {checklistFilter === 'pending' ? 'Everything is complete for today!' : 'No matching items.'}
@@ -441,6 +614,7 @@ export function TodayTab({ state, updateState }: Props) {
           const status = getHabitStatus(state, block.id, todayKey);
           const st = habitStreaks(state, block);
           const open = expandedId === block.id;
+          const pendingUpToBlock = pendingAll.filter((b) => b.startMinutes <= block.startMinutes);
           return (
             <div key={block.id} className="habit-item">
               <div className="row between" style={{ gap: 8 }}>
@@ -515,6 +689,23 @@ export function TodayTab({ state, updateState }: Props) {
               </div>
               {open && (
                 <div style={{ paddingLeft: 34, paddingTop: 8 }}>
+                  {pendingUpToBlock.length >= 2 && (
+                    <div style={{ marginBottom: 8 }}>
+                      <button
+                        className="btn btn-sm"
+                        style={{ fontSize: 11.5, padding: '5px 10px' }}
+                        onClick={() =>
+                          markBlocksDone(
+                            pendingUpToBlock,
+                            `Marked ${pendingUpToBlock.length} items done up to ${formatMinutes(block.startMinutes)}`
+                          )
+                        }
+                      >
+                        <CheckCheck size={13} />
+                        Done up to {formatMinutes(block.startMinutes)} ({pendingUpToBlock.length})
+                      </button>
+                    </div>
+                  )}
                   {block.kind === 'strength' || block.kind === 'recovery' ? (
                     (() => {
                       const ids = block.kind === 'strength' ? state.strengthPlan : state.recoveryPlan;
