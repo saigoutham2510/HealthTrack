@@ -85,6 +85,7 @@ export function TodayTab({ state, updateState }: Props) {
   const [customMealTitle, setCustomMealTitle] = useState('');
   const [customMealProtein, setCustomMealProtein] = useState('');
   const [customMealKcal, setCustomMealKcal] = useState('');
+  const [showProteinQuick, setShowProteinQuick] = useState(false);
   const [medDuration, setMedDuration] = useState(300); // 5 min default
   const [medLeft, setMedLeft] = useState(300);
   const [medRunning, setMedRunning] = useState(false);
@@ -93,6 +94,7 @@ export function TodayTab({ state, updateState }: Props) {
     habitLogs: AppState['habitLogs'];
     drinks: AppState['drinks'];
     skincare: AppState['skincare'];
+    mealLogs: AppState['mealLogs'];
   } | null>(null);
 
   useEffect(() => {
@@ -226,6 +228,13 @@ export function TodayTab({ state, updateState }: Props) {
     updateState((prev) => (kind === 'strength' ? { ...prev, strengthPlan: next } : { ...prev, recoveryPlan: next }));
   };
 
+  const defaultMealSpec = (block: HabitBlock): { meal: MealType; proteinG: number; kcal: number } => {
+    const lower = block.title.toLowerCase();
+    if (lower.includes('breakfast')) return { meal: 'breakfast', proteinG: 35, kcal: 420 };
+    if (lower.includes('dinner')) return { meal: 'dinner', proteinG: 40, kcal: 480 };
+    return { meal: 'lunch', proteinG: 45, kcal: 550 };
+  };
+
   const markBlocksDone = (blocks: HabitBlock[], label: string) => {
     if (blocks.length === 0) return;
     const nowIso = entryIso();
@@ -234,11 +243,13 @@ export function TodayTab({ state, updateState }: Props) {
       habitLogs: state.habitLogs,
       drinks: state.drinks,
       skincare: state.skincare,
+      mealLogs: state.mealLogs ?? {},
     });
     updateState((prev) => {
       const nextLogs = { ...prev.habitLogs };
       let nextDrinks = prev.drinks;
       const nextSkincare = { ...prev.skincare };
+      let nextDayMeals = [...(prev.mealLogs?.[todayKey] ?? [])];
 
       for (const block of blocks) {
         nextLogs[`${block.id}|${todayKey}`] = {
@@ -264,6 +275,22 @@ export function TodayTab({ state, updateState }: Props) {
               ...nextDrinks,
             ];
           }
+        } else if (block.kind === 'meal') {
+          const spec = defaultMealSpec(block);
+          const autoId = `auto-meal-${todayKey}-${block.id}`;
+          if (!nextDayMeals.some((m) => m.id === autoId || m.meal === spec.meal)) {
+            nextDayMeals = [
+              ...nextDayMeals,
+              {
+                id: autoId,
+                dateKey: todayKey,
+                meal: spec.meal,
+                title: block.title,
+                proteinG: spec.proteinG,
+                kcal: spec.kcal,
+              },
+            ];
+          }
         } else if (block.kind === 'skincareAM' || block.kind === 'skincarePM') {
           const period: 'AM' | 'PM' = block.kind === 'skincareAM' ? 'AM' : 'PM';
           const required = period === 'AM' ? SKINCARE_AM : SKINCARE_PM;
@@ -282,6 +309,7 @@ export function TodayTab({ state, updateState }: Props) {
         habitLogs: nextLogs,
         drinks: nextDrinks,
         skincare: nextSkincare,
+        mealLogs: { ...(prev.mealLogs ?? {}), [todayKey]: nextDayMeals },
       };
     });
   };
@@ -295,6 +323,7 @@ export function TodayTab({ state, updateState }: Props) {
       habitLogs: snap.habitLogs,
       drinks: snap.drinks,
       skincare: snap.skincare,
+      mealLogs: snap.mealLogs,
     }));
   };
 
@@ -304,6 +333,7 @@ export function TodayTab({ state, updateState }: Props) {
     updateState((prev) => {
       let nextDrinks = prev.drinks;
       const nextSkincare = { ...prev.skincare };
+      let nextDayMeals = [...(prev.mealLogs?.[todayKey] ?? [])];
       if (block.kind === 'water') {
         const drinkId = `water-${todayKey}-${block.id}`;
         if (status === 'done') {
@@ -324,6 +354,26 @@ export function TodayTab({ state, updateState }: Props) {
           }
         } else {
           nextDrinks = prev.drinks.filter((d) => d.id !== drinkId);
+        }
+      } else if (block.kind === 'meal') {
+        const spec = defaultMealSpec(block);
+        const autoId = `auto-meal-${todayKey}-${block.id}`;
+        if (status === 'done') {
+          if (!nextDayMeals.some((m) => m.id === autoId || m.meal === spec.meal)) {
+            nextDayMeals = [
+              ...nextDayMeals,
+              {
+                id: autoId,
+                dateKey: todayKey,
+                meal: spec.meal,
+                title: block.title,
+                proteinG: spec.proteinG,
+                kcal: spec.kcal,
+              },
+            ];
+          }
+        } else {
+          nextDayMeals = nextDayMeals.filter((m) => m.id !== autoId);
         }
       } else if (block.kind === 'skincareAM' || block.kind === 'skincarePM') {
         const period: 'AM' | 'PM' = block.kind === 'skincareAM' ? 'AM' : 'PM';
@@ -348,6 +398,7 @@ export function TodayTab({ state, updateState }: Props) {
         ...prev,
         drinks: nextDrinks,
         skincare: nextSkincare,
+        mealLogs: { ...(prev.mealLogs ?? {}), [todayKey]: nextDayMeals },
         habitLogs: {
           ...prev.habitLogs,
           [`${block.id}|${todayKey}`]: {
@@ -371,7 +422,10 @@ export function TodayTab({ state, updateState }: Props) {
   ) => {
     if (!title.trim()) return;
     updateState((prev) => {
-      const existing = prev.mealLogs?.[todayKey] ?? [];
+      // Replace any auto-logged placeholder for the same meal slot to prevent double counting
+      const existing = (prev.mealLogs?.[todayKey] ?? []).filter(
+        (m) => !(m.id.startsWith(`auto-meal-${todayKey}-`) && m.meal === meal)
+      );
       const nextLogs = {
         ...(prev.mealLogs ?? {}),
         [todayKey]: [
@@ -657,27 +711,36 @@ export function TodayTab({ state, updateState }: Props) {
           </button>
         </div>
 
-        {/* Daily Protein Floor Bar */}
+        {/* Daily Protein Floor Bar (interactive) */}
         <div
           className="col"
           style={{
-            gap: 6,
+            gap: 8,
             background: 'var(--surface-2)',
             border: '1px solid var(--border)',
             borderRadius: 12,
             padding: '8px 10px',
           }}
         >
-          <div className="row between small">
-            <div className="row" style={{ gap: 6 }}>
+          <div className="row between" style={{ gap: 8 }}>
+            <div
+              className="row small"
+              style={{ gap: 6, flex: 1, cursor: 'pointer' }}
+              onClick={() => setShowProteinQuick((v) => !v)}
+            >
               <UtensilsCrossed size={14} color="var(--orange)" />
               <span>
                 Protein: <strong>{todayProteinG}</strong> / {proteinFloorG} g
               </span>
+              {todayMealKcal > 0 && <span className="muted">· {todayMealKcal} kcal</span>}
             </div>
-            <span className="muted">
-              {todayMealKcal > 0 ? `${todayMealKcal} kcal logged` : 'Tap any meal below to log'}
-            </span>
+            <button
+              className="btn btn-primary btn-sm"
+              style={{ padding: '4px 10px', fontSize: 12 }}
+              onClick={() => setShowProteinQuick((v) => !v)}
+            >
+              {showProteinQuick ? 'Close' : '+ Log'}
+            </button>
           </div>
           <div className="progress-track">
             <div
@@ -688,6 +751,104 @@ export function TodayTab({ state, updateState }: Props) {
               }}
             />
           </div>
+
+          {showProteinQuick && (
+            <div className="col" style={{ gap: 8, paddingTop: 4, borderTop: '1px solid var(--border)' }}>
+              <div className="row" style={{ flexWrap: 'wrap', gap: 5 }}>
+                <button
+                  className="chip"
+                  style={{ fontSize: 11.5, padding: '4px 8px' }}
+                  onClick={() => logMeal('snack', 'Whey / 4 Boiled Eggs', 25, 160)}
+                >
+                  +25g Whey / Eggs
+                </button>
+                <button
+                  className="chip"
+                  style={{ fontSize: 11.5, padding: '4px 8px' }}
+                  onClick={() => logMeal('breakfast', 'Telugu High-Protein Breakfast', 35, 420)}
+                >
+                  +35g Breakfast
+                </button>
+                <button
+                  className="chip"
+                  style={{ fontSize: 11.5, padding: '4px 8px' }}
+                  onClick={() => logMeal('lunch', 'Telugu Chicken / Fish Meal', 45, 520)}
+                >
+                  +45g Chicken / Fish
+                </button>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <input
+                  className="input"
+                  style={{ flex: 2, padding: '6px 8px', fontSize: 12 }}
+                  placeholder="Meal or protein item"
+                  value={customMealTitle}
+                  onChange={(e) => setCustomMealTitle(e.target.value)}
+                />
+                <input
+                  className="input"
+                  type="number"
+                  inputMode="numeric"
+                  style={{ flex: 1, padding: '6px 8px', fontSize: 12 }}
+                  placeholder="Prot g"
+                  value={customMealProtein}
+                  onChange={(e) => setCustomMealProtein(e.target.value)}
+                />
+                <input
+                  className="input"
+                  type="number"
+                  inputMode="numeric"
+                  style={{ flex: 1, padding: '6px 8px', fontSize: 12 }}
+                  placeholder="kcal"
+                  value={customMealKcal}
+                  onChange={(e) => setCustomMealKcal(e.target.value)}
+                />
+                <button
+                  className="btn btn-primary btn-sm"
+                  style={{ padding: '6px 9px', fontSize: 11.5 }}
+                  onClick={() => {
+                    const p = Number(customMealProtein) || 0;
+                    const k = Number(customMealKcal) || 0;
+                    if (!customMealTitle.trim() && p === 0) return;
+                    logMeal('snack', customMealTitle.trim() || 'Protein Item', p, k);
+                    setCustomMealTitle('');
+                    setCustomMealProtein('');
+                    setCustomMealKcal('');
+                  }}
+                >
+                  Add
+                </button>
+              </div>
+              {todayMeals.length > 0 && (
+                <div className="col" style={{ gap: 4 }}>
+                  {todayMeals.map((m) => (
+                    <div
+                      key={m.id}
+                      className="row between small"
+                      style={{
+                        padding: '5px 8px',
+                        borderRadius: 8,
+                        background: 'var(--surface)',
+                        border: '1px solid var(--border)',
+                      }}
+                    >
+                      <span>
+                        <strong>{m.title}</strong> · {m.proteinG}g P · {m.kcal} kcal
+                      </span>
+                      <button
+                        className="btn-ghost"
+                        style={{ padding: 2 }}
+                        onClick={() => removeMeal(m.id)}
+                        aria-label="Delete meal log"
+                      >
+                        <Trash2 size={13} color="var(--red)" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
