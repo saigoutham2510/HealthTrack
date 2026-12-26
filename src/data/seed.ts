@@ -24,7 +24,7 @@ export const WATER_SCHEDULE_4L: { time: string; label: string; ml: number; cumul
   { time: '10:30', label: 'Mid-morning refill', ml: 500, cumulativeML: 1500 },
   { time: '12:15', label: 'Pre-lunch glass (helps satiety)', ml: 500, cumulativeML: 2000 },
   { time: '14:30', label: 'Early afternoon refill', ml: 500, cumulativeML: 2500 },
-  { time: '16:30', label: 'Mid-afternoon / with sundal or neer mor', ml: 500, cumulativeML: 3000 },
+  { time: '16:30', label: 'Mid-afternoon / with guggillu or majjiga', ml: 500, cumulativeML: 3000 },
   { time: '18:15', label: 'Pre-dinner glass', ml: 500, cumulativeML: 3500 },
   { time: '19:30', label: 'Final sip before curfew (protects sleep)', ml: 500, cumulativeML: 4000 },
 ];

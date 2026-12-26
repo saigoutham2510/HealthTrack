@@ -62,13 +62,13 @@ export function PlateVisual({ compact = false }: { compact?: boolean }) {
           50%
         </text>
         <text x="74" y="114" textAnchor="middle" fill="var(--text)" fontSize="11" fontWeight="700">
-          Poriyal / Salad
+          Kura / Salad
         </text>
         <text x="74" y="128" textAnchor="middle" fill="var(--muted)" fontSize="8.5">
-          Keerai · Thoran
+          Palakura · Bendakaya
         </text>
         <text x="74" y="139" textAnchor="middle" fill="var(--muted)" fontSize="8.5">
-          Kosambari · Pachadi
+          Beerakaya · Perugu
         </text>
 
         {/* 30% Protein label */}
@@ -79,10 +79,10 @@ export function PlateVisual({ compact = false }: { compact?: boolean }) {
           Lean Protein
         </text>
         <text x="166" y="112" textAnchor="middle" fill="var(--muted)" fontSize="8.5">
-          Pepper Chicken / Fish
+          Kodi Vepudu / Fish
         </text>
         <text x="166" y="123" textAnchor="middle" fill="var(--muted)" fontSize="8.5">
-          or Egg Podimas (40g+)
+          or Guddu Porutu (40g+)
         </text>
 
         {/* 15% Carbs label */}
@@ -93,7 +93,7 @@ export function PlateVisual({ compact = false }: { compact?: boolean }) {
           Smart Carbs
         </text>
         <text x="155" y="193" textAnchor="middle" fill="var(--muted)" fontSize="8">
-          ½c Rice / 2 Ragi Dosas
+          ½c Rice / Pesarattu
         </text>
 
         {/* Side small bowl: 5% Measured Healthy Fat */}
@@ -113,10 +113,10 @@ export function PlateVisual({ compact = false }: { compact?: boolean }) {
           Fat
         </text>
         <text x="248" y="100" textAnchor="middle" fill="var(--muted)" fontSize="8">
-          1–2 tsp gingelly
+          1–2 tsp groundnut
         </text>
         <text x="248" y="110" textAnchor="middle" fill="var(--muted)" fontSize="8">
-          / coconut oil
+          / sesame oil
         </text>
       </svg>
     </div>

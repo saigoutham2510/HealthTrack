@@ -184,7 +184,7 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
                   updateState((p) => ({ ...p, profile: { ...p.profile, diet: e.target.value as DietPreference } }))
                 }
               >
-                <option value="nonVeg">South Indian Non-Veg</option>
+                <option value="nonVeg">Telugu Non-Veg</option>
                 <option value="eggetarian">Eggetarian</option>
                 <option value="vegetarian">Vegetarian</option>
               </select>
