@@ -323,16 +323,37 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
           })}
         </div>
 
+        {/* Data safety notice */}
+        <div className="card col" style={{ gap: 8, border: '1px solid var(--border-strong)', borderRadius: 10 }}>
+          <div className="row between small muted" style={{ padding: '8px 12px', background: 'var(--accent-soft)', borderRadius: 8 }}>
+            <span>💾 Your data is safe across updates</span>
+          </div>
+          <div className="small muted" style={{ padding: '0 12px 12px 12px', lineHeight: 1.5 }}>
+            HealthTrack stores everything in your browser's localStorage (weights, habits, profile, meals, check-ins).
+            Deploying a new version only replaces the app code — it never deletes your data. You will not lose anything
+            when the app updates.
+          </div>
+          <div className="small muted" style={{ padding: '0 12px 12px 12px' }}>
+            Still, it's good practice to export a backup occasionally. You can restore it anytime using
+            <strong>Restore JSON Backup</strong> below.
+          </div>
+        </div>
+
         {/* Backup & Export */}
         <div className="card col" style={{ gap: 8 }}>
           <div className="row between">
             <h3 style={{ margin: 0 }}>Backup, Export &amp; Import</h3>
             <span className="small muted">
               {state.lastBackupAt
-                ? `Saved ${new Date(state.lastBackupAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                ? `Last backup: ${new Date(state.lastBackupAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
                 : 'Not backed up yet'}
             </span>
           </div>
+          {(!state.lastBackupAt || (() => { const d = Date.now() - Date.parse(state.lastBackupAt); return d > 30 * 86400_000; })()) && (
+            <div className="small" style={{ color: 'var(--orange)', marginBottom: 6 }}>
+              ⚠️ No backup in the last 30 days — export a backup to be safe.
+            </div>
+          )}
           <button
             className="btn btn-primary"
             onClick={() => {
