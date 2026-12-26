@@ -205,6 +205,15 @@ export function TodayTab({ state, updateState }: Props) {
 
   const startBmiDrag = (e: React.PointerEvent) => {
     e.preventDefault();
+    const rect = bmiContainerRef.current?.getBoundingClientRect();
+    if (rect) {
+      const hM = state.profile.heightCm / 100;
+      const minW = 14 * hM * hM;
+      const maxW = 46 * hM * hM;
+      const span = maxW - minW;
+      const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+      setBmiDragKg(minW + frac * span);
+    }
     setBmiDragging(true);
     window.addEventListener('pointermove', onBmiMove);
     window.addEventListener('pointerup', onBmiUp);
@@ -1108,6 +1117,7 @@ export function TodayTab({ state, updateState }: Props) {
               ref={bmiContainerRef}
               style={{ height: 200, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', touchAction: 'none' }}
               onPointerDown={startBmiDrag}
+              onPointerUp={onBmiUp}
             >
               {(() => {
                 const hM = state.profile.heightCm / 100;
