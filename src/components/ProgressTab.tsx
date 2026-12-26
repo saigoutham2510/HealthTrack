@@ -61,6 +61,7 @@ export function ProgressTab({ state, updateState }: Props) {
   const [chest, setChest] = useState(latestMeas?.chestCm ? String(latestMeas.chestCm) : '');
   const [thigh, setThigh] = useState(latestMeas?.thighCm ? String(latestMeas.thighCm) : '');
   const [measMsg, setMeasMsg] = useState<string | null>(null);
+  const [measMetric, setMeasMetric] = useState<'waistCm' | 'bodyFat' | 'chestCm' | 'hipsCm' | 'thighCm' | 'neckCm'>('waistCm');
 
   // Wearable importer
   const fileRef = useRef<HTMLInputElement>(null);
@@ -623,6 +624,109 @@ export function ProgressTab({ state, updateState }: Props) {
               Save Measurements
             </button>
             {measMsg && <div className="small" style={{ color: 'var(--green)' }}>{measMsg}</div>}
+
+            {state.measurements.length > 0 && (() => {
+              const metricMeta: Record<typeof measMetric, { label: string; unit: string }> = {
+                waistCm: { label: 'Waist', unit: 'cm' },
+                bodyFat: { label: 'Body Fat', unit: '%' },
+                chestCm: { label: 'Chest', unit: 'cm' },
+                hipsCm: { label: 'Hips', unit: 'cm' },
+                thighCm: { label: 'Thigh', unit: 'cm' },
+                neckCm: { label: 'Neck', unit: 'cm' },
+              };
+              const ordered = [...state.measurements].sort((a, b) => a.date.localeCompare(b.date));
+              const pts = ordered
+                .map((m) => {
+                  const val =
+                    measMetric === 'bodyFat'
+                      ? calcNavyBodyFat(state.profile.sex, state.profile.heightCm, m.neckCm, m.waistCm, m.hipsCm) ?? 0
+                      : m[measMetric];
+                  return {
+                    id: m.id,
+                    label: new Date(m.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+                    val,
+                  };
+                })
+                .filter((p) => p.val > 0);
+
+              const W = 340;
+              const H = 165;
+              const padL = 42;
+              const padR = 18;
+              const padT = 20;
+              const padB = 30;
+              const plotW = W - padL - padR;
+              const plotH = H - padT - padB;
+              const vals = pts.map((p) => p.val);
+              const minY = vals.length ? Math.min(...vals) - 1.5 : 0;
+              const maxY = vals.length ? Math.max(...vals) + 1.5 : 100;
+              const midY = (minY + maxY) / 2;
+              const spanY = Math.max(maxY - minY, 1);
+              const xFor = (i: number) => (pts.length <= 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW);
+              const yFor = (v: number) => padT + plotH - ((v - minY) / spanY) * plotH;
+              const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(p.val).toFixed(1)}`).join(' ');
+
+              return (
+                <div className="col" style={{ gap: 8, marginTop: 6 }}>
+                  <div className="divider" />
+                  <div className="row between">
+                    <strong style={{ fontSize: 14 }}>Measurement Trend</strong>
+                    <span className="small muted">
+                      {metricMeta[measMetric].label} ({metricMeta[measMetric].unit})
+                    </span>
+                  </div>
+                  <div className="h-scroll">
+                    {(Object.keys(metricMeta) as (keyof typeof metricMeta)[]).map((k) => (
+                      <button
+                        key={k}
+                        className={`chip ${measMetric === k ? 'active' : ''}`}
+                        onClick={() => setMeasMetric(k)}
+                      >
+                        {metricMeta[k].label}
+                      </button>
+                    ))}
+                  </div>
+                  {pts.length === 0 ? (
+                    <div className="small muted">No {metricMeta[measMetric].label.toLowerCase()} readings logged yet.</div>
+                  ) : (
+                    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 175 }}>
+                      {[maxY, midY, minY].map((v, idx) => {
+                        const y = yFor(v);
+                        return (
+                          <g key={idx}>
+                            <line x1={padL} x2={W - padR} y1={y} y2={y} stroke="var(--border)" strokeWidth="1" />
+                            <text x={padL - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="var(--muted)">
+                              {v.toFixed(1)}
+                            </text>
+                          </g>
+                        );
+                      })}
+                      {pts.length > 1 && (
+                        <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth="2.8" strokeLinecap="round" />
+                      )}
+                      {pts.map((p, i) => {
+                        const cx = xFor(i);
+                        const cy = yFor(p.val);
+                        return (
+                          <g key={p.id}>
+                            <circle cx={cx} cy={cy} r="4" fill="var(--accent)" />
+                            <text x={cx} y={cy - 8} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--text)">
+                              {p.val.toFixed(1)}
+                            </text>
+                            {(pts.length <= 6 || i === 0 || i === pts.length - 1) && (
+                              <text x={cx} y={H - 10} textAnchor="middle" fontSize="9" fill="var(--muted)" fontWeight="600">
+                                {p.label}
+                              </text>
+                            )}
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  )}
+                </div>
+              );
+            })()}
+
             {state.measurements.slice(0, 8).map((m) => (
               <div key={m.id} className="habit-item row between small">
                 <div>
