@@ -85,8 +85,8 @@ export function WorkoutsTab({ state, updateState }: Props) {
   const startWorkout = () => {
     const built: DraftExercise[] = plan.map((ex) => {
       let reps = ex.defaultReps;
-      let load = 0;
-      let suggestion = ex.defaultMinutes > 0 ? 'Keep conversational Zone-2 pace.' : 'Pick a load with 2–3 reps in reserve.';
+      let load = ex.defaultLoadKg;
+      let suggestion = ex.progressionRule;
       for (const s of state.workouts) {
         const sets = s.sets.filter((x) => x.exerciseID === ex.id && x.completed);
         if (!sets.length) continue;
@@ -94,9 +94,9 @@ export function WorkoutsTab({ state, updateState }: Props) {
           suggestion = `Last time ${sets[0].durationMinutes} min — aim for +2 min or slightly brisker pace.`;
         } else {
           const top = sets.reduce((b, c) => (c.loadKg > b.loadKg || c.reps > b.reps ? c : b), sets[0]);
-          if (top.reps >= ex.defaultReps + 3 && top.loadKg > 0) {
-            reps = ex.defaultReps;
-            load = top.loadKg + 2.5;
+          if (top.reps >= ex.defaultReps + 2 && top.loadKg > 0) {
+            reps = Math.max(ex.defaultReps - 2, 8);
+            load = top.loadKg + 2;
             suggestion = `Hit ${top.reps} reps last time → bump to ${load} kg × ${reps}.`;
           } else {
             reps = top.reps + 1;
@@ -220,9 +220,11 @@ export function WorkoutsTab({ state, updateState }: Props) {
               >
                 <strong style={{ fontSize: 14 }}>{ex.name}</strong>
                 <span className="small muted">
-                  {ex.defaultMinutes > 0 ? `${ex.defaultMinutes} min` : `${ex.defaultSets} × ${ex.defaultReps}`} · {ex.style}
+                  {ex.defaultMinutes > 0
+                    ? `${ex.defaultMinutes} min · ${ex.tempo}`
+                    : `${ex.defaultSets} × ${ex.repRange}${ex.defaultLoadKg > 0 ? ` @ ${ex.defaultLoadKg} kg` : ' · BW'} · Rest ${ex.restSeconds}s`}
                 </span>
-                <span className="small muted">{ex.cues.join(' · ')}</span>
+                <span className="small muted">{ex.cues[0]}</span>
                 {last && <span className="small" style={{ color: 'var(--accent)', fontWeight: 600 }}>{last}</span>}
               </div>
               <div className="row" style={{ gap: 4 }}>
@@ -526,22 +528,39 @@ export function WorkoutsTab({ state, updateState }: Props) {
             <ExerciseVisual pattern={selectedExercise.pattern} name={selectedExercise.name} />
             <div className="grid-2">
               <div className="tile">
-                <span className="tile-label">Target</span>
+                <span className="tile-label">Sets &amp; Reps</span>
                 <span className="tile-value" style={{ fontSize: 15 }}>
                   {selectedExercise.defaultMinutes > 0
                     ? `${selectedExercise.defaultMinutes} min`
-                    : `${selectedExercise.defaultSets} × ${selectedExercise.defaultReps}`}
+                    : `${selectedExercise.defaultSets} × ${selectedExercise.repRange}`}
+                </span>
+              </div>
+              <div className="tile">
+                <span className="tile-label">Starting Weight</span>
+                <span className="tile-value" style={{ fontSize: 15, color: 'var(--accent)' }}>
+                  {selectedExercise.defaultLoadKg > 0
+                    ? `${selectedExercise.defaultLoadKg} kg (${Math.round(selectedExercise.defaultLoadKg * 2.2)} lb)`
+                    : selectedExercise.defaultMinutes > 0
+                      ? 'Zone 2'
+                      : 'Bodyweight'}
+                </span>
+              </div>
+              <div className="tile">
+                <span className="tile-label">Tempo &amp; Rest</span>
+                <span className="tile-value" style={{ fontSize: 13 }}>
+                  {selectedExercise.tempo}
+                  {selectedExercise.restSeconds > 0 ? ` · ${selectedExercise.restSeconds}s` : ''}
                 </span>
               </div>
               <div className="tile">
                 <span className="tile-label">Equipment</span>
-                <span className="tile-value" style={{ fontSize: 14 }}>{selectedExercise.equipment}</span>
+                <span className="tile-value" style={{ fontSize: 13 }}>{selectedExercise.equipment}</span>
               </div>
             </div>
             <div className="card col" style={{ gap: 4 }}>
-              <strong style={{ fontSize: 13, color: 'var(--accent)' }}>{selectedExercise.style}</strong>
-              <span className="small muted">{STYLE_BLURB[selectedExercise.style]}</span>
-              <span className="small"><strong>Muscles:</strong> {selectedExercise.muscles}</span>
+              <strong style={{ fontSize: 13, color: 'var(--accent)' }}>Trainer Progression Rule</strong>
+              <span className="small">{selectedExercise.progressionRule}</span>
+              <span className="small muted"><strong>Muscles:</strong> {selectedExercise.muscles}</span>
             </div>
             <div className="card col" style={{ gap: 6 }}>
               <h3 style={{ margin: 0 }}>Form Cues</h3>
