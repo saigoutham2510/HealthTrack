@@ -405,6 +405,57 @@ export function TodayTab({ state, updateState }: Props) {
                         </div>
                       );
                     })()
+                  ) : block.kind === 'meal' ? (
+                    (() => {
+                      const lower = block.title.toLowerCase();
+                      const isBreakfast = lower.includes('breakfast');
+                      const isDinner = lower.includes('dinner');
+                      const carbNote = isBreakfast
+                        ? '1–2 dry phulkas, ½ cup oats, or 2 ragi dosas'
+                        : isDinner
+                          ? '0–1 phulka or ½ cup rice (keep evening carbs lighter)'
+                          : '1–2 dry phulkas or ½ cup cooked rice / ¾ cup dal';
+                      const proteinNote = isBreakfast
+                        ? '30–35 g: 2–3 whole eggs + 2–3 whites (or moong chilla + whites)'
+                        : '40–50 g: 180–220 g chicken breast/tandoori, fish, or egg curry';
+                      return (
+                        <div className="col" style={{ gap: 8 }}>
+                          <div
+                            className="col"
+                            style={{
+                              gap: 6,
+                              background: 'var(--surface-2)',
+                              border: '1px solid var(--border)',
+                              borderRadius: 10,
+                              padding: '8px 10px',
+                            }}
+                          >
+                            <div className="row between small">
+                              <strong style={{ color: 'var(--accent)' }}>Plate Ratio (Fat-Loss + Muscle)</strong>
+                              <span className="muted">P 35% · C 40% · F 25%</span>
+                            </div>
+                            <div style={{ display: 'flex', height: 10, borderRadius: 999, overflow: 'hidden', gap: 2 }}>
+                              <div style={{ width: '50%', background: 'var(--green)' }} title="50% Veggies/Fiber" />
+                              <div style={{ width: '30%', background: 'var(--accent)' }} title="30% Lean Protein" />
+                              <div style={{ width: '15%', background: 'var(--orange)' }} title="15% Smart Carbs" />
+                              <div style={{ width: '5%', background: 'var(--purple)' }} title="5% Measured Fat" />
+                            </div>
+                            <div className="small">
+                              <strong style={{ color: 'var(--green)' }}>½ Plate (50%) Veggies:</strong> Palak, bhindi, kachumber salad, broccoli, cucumber raita
+                            </div>
+                            <div className="small">
+                              <strong style={{ color: 'var(--accent)' }}>⅓ Plate (30%) Protein:</strong> {proteinNote}
+                            </div>
+                            <div className="small">
+                              <strong style={{ color: 'var(--orange)' }}>⅙ Plate (15%) Carbs:</strong> {carbNote}
+                            </div>
+                            <div className="small">
+                              <strong style={{ color: 'var(--purple)' }}>Thumb (5%) Fats:</strong> 1–2 tsp measured oil/ghee (no cream/deep-fry)
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()
                   ) : (
                     <div className="small muted" style={{ whiteSpace: 'pre-line' }}>
                       {block.details}

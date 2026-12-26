@@ -120,6 +120,36 @@ export function RecipesTab({ state, updateState }: Props) {
 
   return (
     <div className="content">
+      {/* Visual Plate Ratio & Macro Split */}
+      <div className="card col" style={{ gap: 8 }}>
+        <div className="row between">
+          <h2 style={{ margin: 0 }}>Plate Ratio &amp; Macros</h2>
+          <span className="small" style={{ color: 'var(--accent)', fontWeight: 700 }}>
+            P 35% · C 40% · F 25%
+          </span>
+        </div>
+        <div style={{ display: 'flex', height: 10, borderRadius: 999, overflow: 'hidden', gap: 2 }}>
+          <div style={{ width: '50%', background: 'var(--green)' }} />
+          <div style={{ width: '30%', background: 'var(--accent)' }} />
+          <div style={{ width: '15%', background: 'var(--orange)' }} />
+          <div style={{ width: '5%', background: 'var(--purple)' }} />
+        </div>
+        <div className="grid-2 small">
+          <div>
+            <strong style={{ color: 'var(--green)' }}>50% Veggies:</strong> Salad, palak, bhindi, raita
+          </div>
+          <div>
+            <strong style={{ color: 'var(--accent)' }}>30% Protein:</strong> 180–220g chicken/fish or eggs
+          </div>
+          <div>
+            <strong style={{ color: 'var(--orange)' }}>15% Carbs:</strong> 1–2 dry phulkas or ½ cup rice
+          </div>
+          <div>
+            <strong style={{ color: 'var(--purple)' }}>5% Fat:</strong> 1–2 tsp measured oil/ghee
+          </div>
+        </div>
+      </div>
+
       <div className="card col" style={{ gap: 10 }}>
         <div className="segmented" style={{ width: '100%' }}>
           {(
