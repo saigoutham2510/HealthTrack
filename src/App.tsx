@@ -83,7 +83,7 @@ export default function App() {
       <header className="top-bar">
         <div className="row" style={{ gap: 10 }}>
           {tab === 'today' && (
-            <img src="./icon.svg" alt="HealthTrack" width={30} height={30} style={{ borderRadius: 8 }} />
+            <img src="./icon-192.png" alt="HealthTrack" width={30} height={30} style={{ borderRadius: 8 }} />
           )}
           <h1>{activeTab.title}</h1>
         </div>

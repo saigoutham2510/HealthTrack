@@ -1,4 +1,4 @@
-const CACHE = 'healthtrack-v2';
+const CACHE = 'healthtrack-v3';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

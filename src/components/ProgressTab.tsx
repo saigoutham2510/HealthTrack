@@ -700,7 +700,7 @@ export function ProgressTab({ state, updateState }: Props) {
           <div className="summary-gradient col" style={{ gap: 12 }}>
             <div className="row between">
               <div className="row" style={{ gap: 6 }}>
-                <img src="./icon.svg" alt="HealthTrack" width={20} height={20} style={{ borderRadius: 5 }} />
+                <img src="./icon-192.png" alt="HealthTrack" width={20} height={20} style={{ borderRadius: 5 }} />
                 <strong style={{ color: 'var(--accent)' }}>HealthTrack</strong>
               </div>
               <span className="small muted">Last 7 Days</span>
