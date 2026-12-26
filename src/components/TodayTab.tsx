@@ -200,6 +200,7 @@ export function TodayTab({ state, updateState }: Props) {
 
   // Interactive BMI range chart state (draggable weight marker)
   const bmiContainerRef = useRef<HTMLDivElement>(null);
+  const bmiDraggingRef = useRef(false);
   const [bmiDragKg, setBmiDragKg] = useState(() => latest?.weightKg ?? 0);
   const [bmiDragging, setBmiDragging] = useState(false);
 
@@ -214,13 +215,14 @@ export function TodayTab({ state, updateState }: Props) {
       const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
       setBmiDragKg(minW + frac * span);
     }
+    bmiDraggingRef.current = true;
     setBmiDragging(true);
     window.addEventListener('pointermove', onBmiMove);
     window.addEventListener('pointerup', onBmiUp);
   };
 
   const onBmiMove = (e: PointerEvent) => {
-    if (!bmiDragging || !bmiContainerRef.current) return;
+    if (!bmiDraggingRef.current || !bmiContainerRef.current) return;
     const rect = bmiContainerRef.current.getBoundingClientRect();
     const hM = state.profile.heightCm / 100;
     const minW = 14 * hM * hM;
@@ -231,6 +233,7 @@ export function TodayTab({ state, updateState }: Props) {
   };
 
   const onBmiUp = () => {
+    bmiDraggingRef.current = false;
     setBmiDragging(false);
     window.removeEventListener('pointermove', onBmiMove);
     window.removeEventListener('pointerup', onBmiUp);
@@ -1113,7 +1116,6 @@ export function TodayTab({ state, updateState }: Props) {
               ref={bmiContainerRef}
               style={{ height: 200, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', touchAction: 'none' }}
               onPointerDown={startBmiDrag}
-              onPointerUp={onBmiUp}
             >
               {(() => {
                 const hM = state.profile.heightCm / 100;
