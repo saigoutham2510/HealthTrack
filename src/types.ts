@@ -1,0 +1,185 @@
+export type Sex = 'male' | 'female';
+export type DietPreference = 'nonVeg' | 'eggetarian' | 'vegetarian';
+export type AppTheme = 'system' | 'light' | 'dark';
+export type WeightUnit = 'kg' | 'lbs';
+export type HabitStatus = 'done' | 'skipped' | 'pending';
+export type WorkoutDayType = 'strength' | 'recovery';
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+export type HabitKind =
+  | 'strength'
+  | 'recovery'
+  | 'water'
+  | 'skincareAM'
+  | 'skincarePM'
+  | 'meal'
+  | 'steps'
+  | 'curfew'
+  | 'guardrail'
+  | 'custom';
+
+export type DrinkType =
+  | 'water'
+  | 'electrolytes'
+  | 'teaCoffee'
+  | 'sugary'
+  | 'beer'
+  | 'spirits'
+  | 'wine'
+  | 'other';
+
+export interface UserProfile {
+  age: number;
+  sex: Sex;
+  heightCm: number;
+  startingWeightKg: number;
+  targetWeightKg: number;
+  paceMinKgPerWeek: number;
+  paceMaxKgPerWeek: number;
+  proteinMinGPerKg: number;
+  proteinMaxGPerKg: number;
+  deficitMinKcal: number;
+  deficitMaxKcal: number;
+  activityFactor: number;
+  diet: DietPreference;
+  timeZoneID: string;
+  useDeviceTimeZone: boolean;
+  startDate: string; // YYYY-MM-DD
+  lastMedicalCheckIn?: string; // YYYY-MM-DD
+  medicalCheckInIntervalDays: number;
+}
+
+export interface WeightEntry {
+  id: string;
+  date: string; // ISO
+  weightKg: number;
+  note: string;
+  source: 'manual' | 'seed' | 'csv' | 'health';
+}
+
+export interface HabitBlock {
+  id: string;
+  title: string;
+  details: string;
+  kind: HabitKind;
+  startMinutes: number;
+  endMinutes: number;
+  /** JS getDay() values: 0=Sun ... 6=Sat. Empty = daily. */
+  weekdays: number[];
+  notify: boolean;
+  isGuardrail: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface HabitLog {
+  habitID: string;
+  dateKey: string; // YYYY-MM-DD
+  status: HabitStatus;
+  updatedAt: string;
+}
+
+export interface DrinkEntry {
+  id: string;
+  date: string; // ISO
+  type: DrinkType;
+  count: number;
+  volumeML: number;
+  kcal: number;
+  isAlcohol: boolean;
+  note: string;
+}
+
+export interface SkincareLog {
+  dateKey: string;
+  period: 'AM' | 'PM';
+  completedSteps: string[];
+}
+
+export interface WorkoutSetEntry {
+  exerciseID: string;
+  exerciseName: string;
+  exerciseOrder: number;
+  setIndex: number;
+  reps: number;
+  loadKg: number;
+  durationMinutes: number;
+  completed: boolean;
+}
+
+export interface WorkoutSession {
+  id: string;
+  date: string; // ISO
+  dayType: WorkoutDayType;
+  durationMinutes: number;
+  notes: string;
+  sets: WorkoutSetEntry[];
+}
+
+export interface BodyMeasurement {
+  id: string;
+  date: string; // ISO
+  waistCm: number;
+  neckCm: number;
+  hipsCm: number;
+  chestCm: number;
+  thighCm: number;
+}
+
+export interface Recipe {
+  id: string;
+  title: string;
+  diet: DietPreference;
+  mealType: MealType;
+  kcal: number;
+  proteinG: number;
+  prepMinutes: number;
+  hairNutrients: string[];
+  ingredients: string[];
+  steps: string[];
+  tip: string;
+  isCustom?: boolean;
+}
+
+export interface WearableMetric {
+  id: string;
+  dateKey: string; // YYYY-MM-DD
+  source: string;
+  recoveryScore?: number;
+  strain?: number;
+  sleepHours?: number;
+  restingHR?: number;
+  hrvMs?: number;
+  steps?: number;
+  activeKcal?: number;
+}
+
+export interface MealPlanDay {
+  day: number;
+  breakfast?: string;
+  lunch?: string;
+  dinner?: string;
+}
+
+export interface AppState {
+  version: number;
+  theme: AppTheme;
+  weightUnit: WeightUnit;
+  waterGoalML: number;
+  notificationsEnabled: boolean;
+  defaultRestSeconds: number;
+  profile: UserProfile;
+  weights: WeightEntry[];
+  habits: HabitBlock[];
+  habitLogs: Record<string, HabitLog>; // key: `${habitID}|${dateKey}`
+  drinks: DrinkEntry[];
+  skincare: Record<string, SkincareLog>; // key: `${dateKey}|${period}`
+  workouts: WorkoutSession[];
+  lockedExercises: string[];
+  strengthPlan: string[];
+  recoveryPlan: string[];
+  measurements: BodyMeasurement[];
+  customRecipes: Recipe[];
+  mealPlan: MealPlanDay[];
+  wearables: WearableMetric[];
+}

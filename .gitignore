@@ -27,3 +27,7 @@ DerivedData/
 ._*
 .Spotlight-V100
 .Trashes
+
+# Web / Node
+node_modules/
+dist/

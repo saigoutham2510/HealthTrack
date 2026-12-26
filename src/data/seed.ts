@@ -1,0 +1,263 @@
+import type { AppState, DrinkType, HabitBlock, UserProfile } from '../types';
+
+export const DRINK_META: Record<
+  DrinkType,
+  { label: string; defaultVolumeML: number; defaultKcal: number; isAlcohol: boolean; color: string }
+> = {
+  water: { label: 'Water', defaultVolumeML: 500, defaultKcal: 0, isAlcohol: false, color: '#3b82f6' },
+  electrolytes: { label: 'Electrolytes/Chaas', defaultVolumeML: 250, defaultKcal: 40, isAlcohol: false, color: '#14b8a6' },
+  teaCoffee: { label: 'Tea/Coffee', defaultVolumeML: 150, defaultKcal: 60, isAlcohol: false, color: '#a16207' },
+  sugary: { label: 'Sugary/Soda', defaultVolumeML: 330, defaultKcal: 140, isAlcohol: false, color: '#f59e0b' },
+  beer: { label: 'Beer', defaultVolumeML: 330, defaultKcal: 150, isAlcohol: true, color: '#ef4444' },
+  spirits: { label: 'Whiskey/Spirits', defaultVolumeML: 60, defaultKcal: 140, isAlcohol: true, color: '#dc2626' },
+  wine: { label: 'Wine/Cocktails', defaultVolumeML: 150, defaultKcal: 125, isAlcohol: true, color: '#b91c1c' },
+  other: { label: 'Other', defaultVolumeML: 250, defaultKcal: 50, isAlcohol: false, color: '#8b5cf6' },
+};
+
+export const SKINCARE_AM = ['Cleanse', 'Moisturize', 'SPF 30+'];
+export const SKINCARE_AM_OPTIONAL = 'Vitamin C serum (optional)';
+export const SKINCARE_PM = ['Cleanse', 'Treatment (retinoid/niacinamide)', 'Night Moisturizer'];
+
+export function dateKeyFor(date: Date, tz?: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const y = parts.find((p) => p.type === 'year')?.value ?? '2026';
+    const m = parts.find((p) => p.type === 'month')?.value ?? '01';
+    const d = parts.find((p) => p.type === 'day')?.value ?? '01';
+    return `${y}-${m}-${d}`;
+  } catch {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+}
+
+export function activeTimeZone(profile: UserProfile): string | undefined {
+  return profile.useDeviceTimeZone ? undefined : profile.timeZoneID || 'America/Chicago';
+}
+
+export function daysAgoDate(days: number): Date {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d;
+}
+
+export function defaultHabits(): HabitBlock[] {
+  return [
+    {
+      id: 'habit-strength',
+      title: 'Full-Body Strength Circuit',
+      details:
+        'Goblet squats, push-ups/incline presses, rows, Romanian deadlifts. Progressive overload: +1 rep or small load increments.',
+      kind: 'strength',
+      startMinutes: 7 * 60,
+      endMinutes: 7 * 60 + 35,
+      weekdays: [1, 3, 5], // Mon/Wed/Fri
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 1,
+      isActive: true,
+    },
+    {
+      id: 'habit-recovery',
+      title: 'Active Recovery & Cardio',
+      details: 'Brisk walking, cycling, or incline treadmill in Zone 2.',
+      kind: 'recovery',
+      startMinutes: 7 * 60,
+      endMinutes: 7 * 60 + 30,
+      weekdays: [2, 4, 6], // Tue/Thu/Sat
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 2,
+      isActive: true,
+    },
+    {
+      id: 'habit-water-am',
+      title: 'Drink Water — Morning Hydration',
+      details: '500 mL water before coffee/tea.',
+      kind: 'water',
+      startMinutes: 8 * 60,
+      endMinutes: 8 * 60 + 15,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 3,
+      isActive: true,
+    },
+    {
+      id: 'habit-skin-am',
+      title: 'Morning Skincare Routine',
+      details: 'Cleanse, moisturize, SPF 30+.',
+      kind: 'skincareAM',
+      startMinutes: 8 * 60 + 15,
+      endMinutes: 8 * 60 + 25,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 4,
+      isActive: true,
+    },
+    {
+      id: 'habit-breakfast',
+      title: 'High-Protein Hair-Health Breakfast',
+      details: '30 g+ protein with biotin, iron, and zinc foods (eggs, moong, palak).',
+      kind: 'meal',
+      startMinutes: 8 * 60 + 30,
+      endMinutes: 9 * 60,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 5,
+      isActive: true,
+    },
+    {
+      id: 'habit-lunch',
+      title: 'High-Protein Lunch',
+      details: 'Lean protein, half plate vegetables, measured oil/ghee.',
+      kind: 'meal',
+      startMinutes: 12 * 60 + 30,
+      endMinutes: 13 * 60,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 6,
+      isActive: true,
+    },
+    {
+      id: 'habit-steps',
+      title: 'Post-Meal Step Block',
+      details: 'Brisk 10–15 min walk; aim for similar walks after breakfast and dinner.',
+      kind: 'steps',
+      startMinutes: 13 * 60,
+      endMinutes: 13 * 60 + 15,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 7,
+      isActive: true,
+    },
+    {
+      id: 'habit-water-pm',
+      title: 'Drink Water — Afternoon Refill',
+      details: 'Refill and finish 500 mL.',
+      kind: 'water',
+      startMinutes: 15 * 60,
+      endMinutes: 15 * 60 + 15,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 8,
+      isActive: true,
+    },
+    {
+      id: 'habit-dinner',
+      title: 'Quick High-Protein Dinner',
+      details: 'Lean protein + vegetables; keep carbs modest.',
+      kind: 'meal',
+      startMinutes: 18 * 60 + 30,
+      endMinutes: 19 * 60,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 9,
+      isActive: true,
+    },
+    {
+      id: 'habit-curfew',
+      title: 'Kitchen Curfew & Wind-Down',
+      details: 'Stop eating 2–3 hrs before bed, dim lights, no screens.',
+      kind: 'curfew',
+      startMinutes: 20 * 60,
+      endMinutes: 20 * 60 + 30,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 10,
+      isActive: true,
+    },
+    {
+      id: 'habit-skin-pm',
+      title: 'Evening Skincare Routine',
+      details: 'Cleanse, treatment, night moisturizer.',
+      kind: 'skincarePM',
+      startMinutes: 20 * 60 + 30,
+      endMinutes: 20 * 60 + 40,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 11,
+      isActive: true,
+    },
+    {
+      id: 'habit-guardrail',
+      title: 'Alcohol Pause & Zero Liquid/Grazing Calories',
+      details: 'Daily guardrail (80/20 rule: stay consistent 80% of the time; skip mindless sipping or grazing).',
+      kind: 'guardrail',
+      startMinutes: 21 * 60,
+      endMinutes: 21 * 60 + 5,
+      weekdays: [],
+      notify: true,
+      isGuardrail: true,
+      sortOrder: 12,
+      isActive: true,
+    },
+  ];
+}
+
+export function createInitialState(): AppState {
+  const startDate = dateKeyFor(daysAgoDate(7));
+  const sevenDaysAgo = daysAgoDate(7);
+  sevenDaysAgo.setHours(7, 30, 0, 0);
+  const yesterday = daysAgoDate(1);
+  yesterday.setHours(7, 30, 0, 0);
+
+  return {
+    version: 1,
+    theme: 'system',
+    weightUnit: 'kg',
+    waterGoalML: 3000,
+    notificationsEnabled: true,
+    defaultRestSeconds: 60,
+    profile: {
+      age: 33,
+      sex: 'male',
+      heightCm: 173,
+      startingWeightKg: 99.0,
+      targetWeightKg: 75.0,
+      paceMinKgPerWeek: 0.5,
+      paceMaxKgPerWeek: 1.0,
+      proteinMinGPerKg: 1.6,
+      proteinMaxGPerKg: 2.0,
+      deficitMinKcal: 500,
+      deficitMaxKcal: 750,
+      activityFactor: 1.375,
+      diet: 'nonVeg',
+      timeZoneID: 'America/Chicago',
+      useDeviceTimeZone: true,
+      startDate,
+      medicalCheckInIntervalDays: 90,
+    },
+    weights: [
+      { id: 'seed-1', date: sevenDaysAgo.toISOString(), weightKg: 99.0, note: 'Starting weight', source: 'seed' },
+      { id: 'seed-2', date: yesterday.toISOString(), weightKg: 98.4, note: 'Latest weight', source: 'seed' },
+    ],
+    habits: defaultHabits(),
+    habitLogs: {},
+    drinks: [],
+    skincare: {},
+    workouts: [],
+    lockedExercises: [],
+    strengthPlan: ['goblet-squat', 'push-up', 'db-row', 'rdl', 'farmer-carry'],
+    recoveryPlan: ['brisk-walk', 'hip-mobility'],
+    measurements: [],
+    customRecipes: [],
+    mealPlan: [],
+    wearables: [],
+  };
+}

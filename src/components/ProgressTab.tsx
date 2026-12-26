@@ -1,0 +1,753 @@
+import { useRef, useState } from 'react';
+import {
+  Share2,
+  Calculator,
+  Sparkles,
+  Activity,
+  CheckCircle2,
+  Circle,
+  Upload,
+  Stethoscope,
+  Trash2,
+} from 'lucide-react';
+import type { AppState } from '../types';
+import {
+  SKINCARE_AM,
+  SKINCARE_AM_OPTIONAL,
+  SKINCARE_PM,
+  activeTimeZone,
+  dateKeyFor,
+} from '../data/seed';
+import {
+  alcoholFreeStreak,
+  bmiCategory,
+  calcBMI,
+  calcCalorieTarget,
+  calcNavyBodyFat,
+  calcRMR,
+  dayCompletion,
+  formatWeight,
+  habitStreaks,
+  healthyWeightRange,
+  lastNDays,
+  overallStreaks,
+  skincareStreak,
+  toDisplayWeight,
+  weeklyWeightChange,
+  weightSeries,
+} from '../utils/analytics';
+import { parseWearableFile } from '../utils/transfer';
+
+interface Props {
+  state: AppState;
+  updateState: (fn: (prev: AppState) => AppState) => void;
+}
+
+type SectionView = 'overview' | 'calculators' | 'skincare' | 'wearables' | 'summary';
+
+export function ProgressTab({ state, updateState }: Props) {
+  const [section, setSection] = useState<SectionView>('overview');
+  const [range, setRange] = useState<30 | 90 | 0>(30);
+
+  // Calculator state
+  const latestWeight = [...state.weights].sort((a, b) => a.date.localeCompare(b.date)).slice(-1)[0];
+  const latestMeas = state.measurements[0];
+  const [calcHeight, setCalcHeight] = useState(String(state.profile.heightCm));
+  const [calcWeight, setCalcWeight] = useState(String((latestWeight?.weightKg ?? state.profile.startingWeightKg).toFixed(1)));
+  const [waist, setWaist] = useState(latestMeas?.waistCm ? String(latestMeas.waistCm) : '');
+  const [neck, setNeck] = useState(latestMeas?.neckCm ? String(latestMeas.neckCm) : '');
+  const [hips, setHips] = useState(latestMeas?.hipsCm ? String(latestMeas.hipsCm) : '');
+  const [chest, setChest] = useState(latestMeas?.chestCm ? String(latestMeas.chestCm) : '');
+  const [thigh, setThigh] = useState(latestMeas?.thighCm ? String(latestMeas.thighCm) : '');
+  const [measMsg, setMeasMsg] = useState<string | null>(null);
+
+  // Wearable importer
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [wearMsg, setWearMsg] = useState<string | null>(null);
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
+
+  const tz = activeTimeZone(state.profile);
+  const todayKey = dateKeyFor(new Date(), tz);
+  const allPoints = weightSeries(state.weights, tz);
+  const cutoffTs = range === 0 ? 0 : Date.now() - range * 86400_000;
+  const points = allPoints.filter((p) => p.ts >= cutoffTs);
+
+  // Adherence
+  const days30 = lastNDays(30);
+  const series30 = days30.map((d) => ({ date: d, key: dateKeyFor(d, tz), value: dayCompletion(state, d) }));
+  const series7 = series30.slice(-7);
+  const avg7 = series7.reduce((s, x) => s + x.value, 0) / Math.max(series7.length, 1);
+  const avg30 = series30.reduce((s, x) => s + x.value, 0) / Math.max(series30.length, 1);
+  const overall = overallStreaks(state);
+
+  // Weekly consistency (8 weeks)
+  const days56 = lastNDays(56);
+  const weeks: { label: string; pct: number }[] = [];
+  for (let i = 0; i < days56.length; i += 7) {
+    const slice = days56.slice(i, i + 7);
+    const avg = slice.reduce((s, d) => s + dayCompletion(state, d), 0) / slice.length;
+    weeks.push({
+      label: slice[0].toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      pct: Math.round(avg * 100),
+    });
+  }
+
+  const heatColor = (v: number) =>
+    v <= 0 ? 'rgba(156, 163, 175, 0.22)' : `rgba(22, 163, 74, ${(0.25 + 0.75 * Math.min(v, 1)).toFixed(2)})`;
+
+  // Skincare helpers
+  const toggleSkin = (period: 'AM' | 'PM', step: string, required: string[]) => {
+    const key = `${todayKey}|${period}`;
+    const existing = new Set(state.skincare[key]?.completedSteps ?? []);
+    if (existing.has(step)) existing.delete(step);
+    else existing.add(step);
+    const arr = [...existing];
+    const complete = required.every((r) => existing.has(r));
+    const kind = period === 'AM' ? 'skincareAM' : 'skincarePM';
+
+    updateState((prev) => {
+      const nextLogs = { ...prev.habitLogs };
+      for (const h of prev.habits) {
+        if (h.kind === kind && h.isActive) {
+          nextLogs[`${h.id}|${todayKey}`] = {
+            habitID: h.id,
+            dateKey: todayKey,
+            status: complete ? 'done' : 'pending',
+            updatedAt: new Date().toISOString(),
+          };
+        }
+      }
+      return {
+        ...prev,
+        habitLogs: nextLogs,
+        skincare: {
+          ...prev.skincare,
+          [key]: { dateKey: todayKey, period, completedSteps: arr },
+        },
+      };
+    });
+  };
+
+  // Calculators
+  const hNum = Number(calcHeight) || 0;
+  const wNum = Number(calcWeight) || 0;
+  const bmi = calcBMI(wNum, hNum);
+  const [healthyLow, healthyHigh] = healthyWeightRange(hNum || 173);
+  const rmr = hNum > 0 && wNum > 0 ? calcRMR(wNum, hNum, state.profile.age, state.profile.sex) : 0;
+  const tdee = rmr * state.profile.activityFactor;
+  const calLow = calcCalorieTarget(tdee, rmr, state.profile.deficitMaxKcal);
+  const calHigh = calcCalorieTarget(tdee, rmr, state.profile.deficitMinKcal);
+  const waistNum = Number(waist) || 0;
+  const neckNum = Number(neck) || 0;
+  const hipsNum = Number(hips) || 0;
+  const whtr = waistNum > 0 && hNum > 0 ? waistNum / hNum : null;
+  const bodyFat =
+    waistNum > 0 && neckNum > 0 && hNum > 0
+      ? calcNavyBodyFat(state.profile.sex, hNum, neckNum, waistNum, hipsNum)
+      : null;
+
+  const saveMeasurement = () => {
+    if (waistNum <= 0) return;
+    updateState((prev) => ({
+      ...prev,
+      measurements: [
+        {
+          id: `m-${Date.now()}`,
+          date: new Date().toISOString(),
+          waistCm: waistNum,
+          neckCm: neckNum,
+          hipsCm: hipsNum,
+          chestCm: Number(chest) || 0,
+          thighCm: Number(thigh) || 0,
+        },
+        ...prev.measurements,
+      ],
+    }));
+    setMeasMsg('Measurement saved locally.');
+  };
+
+  const handleWearableUpload = async (file: File) => {
+    try {
+      const text = await file.text();
+      const { merged, message } = parseWearableFile(file.name, text, state.wearables);
+      updateState((prev) => ({ ...prev, wearables: merged }));
+      setWearMsg(message);
+    } catch (err) {
+      setWearMsg(err instanceof Error ? err.message : 'Failed to parse file.');
+    }
+  };
+
+  // Weekly Summary text
+  const rolling7 = allPoints[allPoints.length - 1]?.rollingAvg;
+  const wkDelta = weeklyWeightChange(state.weights);
+  const startKg = state.profile.startingWeightKg;
+  const curKg = latestWeight?.weightKg ?? startKg;
+  const lostKg = startKg - curKg;
+  const weekStartTs = Date.now() - 7 * 86400_000;
+  const weekWorkouts = state.workouts.filter((w) => new Date(w.date).getTime() >= weekStartTs);
+  const weekStrength = weekWorkouts.filter((w) => w.dayType === 'strength').length;
+  const weekDrinks = state.drinks.filter((d) => new Date(d.date).getTime() >= weekStartTs);
+  const alcDays = new Set(weekDrinks.filter((d) => d.isAlcohol).map((d) => dateKeyFor(new Date(d.date), tz)));
+  const avgWater = Math.round(
+    weekDrinks.filter((d) => d.type === 'water' || d.type === 'electrolytes').reduce((s, d) => s + d.volumeML * d.count, 0) / 7
+  );
+  const alcStreak = alcoholFreeStreak(state.drinks, state.profile.startDate, tz);
+
+  const summaryText = [
+    `Iron & Glow — Weekly Summary`,
+    rolling7 !== undefined ? `• 7-Day Avg Weight: ${formatWeight(rolling7, state.weightUnit)}` : null,
+    wkDelta !== null ? `• Weekly Change: ${wkDelta >= 0 ? '+' : ''}${toDisplayWeight(wkDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}` : null,
+    `• Total Lost: ${formatWeight(lostKg, state.weightUnit)}`,
+    `• 7-Day Adherence: ${Math.round(avg7 * 100)}%`,
+    `• Workouts: ${weekWorkouts.length} (${weekStrength} strength)`,
+    `• Alcohol-Free: ${7 - alcDays.size}/7 days (streak ${alcStreak.current} d)`,
+    `• Avg Water: ${avgWater} mL/day`,
+    `• Overall Streak: ${overall.current} days`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const shareSummary = async () => {
+    if (navigator.share) {
+      await navigator.share({ title: 'Iron & Glow Weekly Summary', text: summaryText }).catch(() => {});
+    } else {
+      await navigator.clipboard?.writeText(summaryText);
+      setShareMsg('Copied summary to clipboard!');
+    }
+  };
+
+  // Weight SVG chart coordinates
+  const renderWeightChart = () => {
+    if (points.length === 0) return <div className="muted">Log your weight on the Today tab to see the trend.</div>;
+    const W = 320;
+    const H = 160;
+    const pad = 22;
+    const vals = points.flatMap((p) => [toDisplayWeight(p.kg, state.weightUnit), toDisplayWeight(p.rollingAvg, state.weightUnit)]);
+    const targetDisp = toDisplayWeight(state.profile.targetWeightKg, state.weightUnit);
+    const minY = Math.min(...vals) - 1;
+    const maxY = Math.max(...vals) + 1;
+    const spanY = Math.max(maxY - minY, 1);
+    const xFor = (i: number) => (points.length === 1 ? W / 2 : pad + (i / (points.length - 1)) * (W - pad * 2));
+    const yFor = (v: number) => H - pad - ((v - minY) / spanY) * (H - pad * 2);
+
+    const dailyPath = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(toDisplayWeight(p.kg, state.weightUnit)).toFixed(1)}`).join(' ');
+    const avgPath = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(toDisplayWeight(p.rollingAvg, state.weightUnit)).toFixed(1)}`).join(' ');
+
+    return (
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 170 }}>
+        {targetDisp >= minY && targetDisp <= maxY && (
+          <line x1={pad} x2={W - pad} y1={yFor(targetDisp)} y2={yFor(targetDisp)} stroke="var(--green)" strokeDasharray="4 4" />
+        )}
+        <path d={dailyPath} fill="none" stroke="var(--muted)" strokeWidth="1.5" opacity="0.6" />
+        <path d={avgPath} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" />
+        {points.map((p, i) => (
+          <circle
+            key={p.dateKey}
+            cx={xFor(i)}
+            cy={yFor(toDisplayWeight(p.kg, state.weightUnit))}
+            r="3"
+            fill="var(--text)"
+          />
+        ))}
+        <text x={pad} y={14} fontSize="10" fill="var(--muted)">
+          {maxY.toFixed(1)} {state.weightUnit}
+        </text>
+        <text x={pad} y={H - 5} fontSize="10" fill="var(--muted)">
+          {minY.toFixed(1)} {state.weightUnit}
+        </text>
+      </svg>
+    );
+  };
+
+  return (
+    <div className="content">
+      {/* Sub-navigation */}
+      <div className="h-scroll">
+        {(
+          [
+            ['overview', 'Overview'],
+            ['calculators', 'Calculators'],
+            ['skincare', 'Skincare'],
+            ['wearables', 'WHOOP / Health'],
+            ['summary', 'Weekly Card'],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} className={`chip ${section === id ? 'active' : ''}`} onClick={() => setSection(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {section === 'overview' && (
+        <>
+          {/* Weight Trend */}
+          <div className="card col" style={{ gap: 8 }}>
+            <div className="row between">
+              <h2 style={{ margin: 0 }}>Weight Trend</h2>
+              <div className="segmented" style={{ width: 140 }}>
+                {([30, 90, 0] as const).map((r) => (
+                  <button key={r} className={range === r ? 'active' : ''} onClick={() => setRange(r)}>
+                    {r === 0 ? 'All' : `${r}d`}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {renderWeightChart()}
+            <div className="row small muted" style={{ gap: 14 }}>
+              <span>● Daily weight</span>
+              <span style={{ color: 'var(--accent)', fontWeight: 600 }}>━ 7-Day Rolling Avg</span>
+            </div>
+          </div>
+
+          {/* Milestones */}
+          <div className="card col" style={{ gap: 8 }}>
+            <h2 style={{ margin: 0 }}>Milestones</h2>
+            {(() => {
+              const target = state.profile.targetWeightKg;
+              const pct = startKg > target ? Math.min(Math.max((startKg - curKg) / (startKg - target), 0), 1) : 0;
+              const m5 = startKg * 0.95;
+              const m10 = startKg * 0.9;
+              return (
+                <>
+                  <div className="progress-track">
+                    <div className="progress-fill" style={{ width: `${pct * 100}%`, background: 'var(--green)' }} />
+                  </div>
+                  <div className="small muted">{Math.round(pct * 100)}% of the way to {formatWeight(target, state.weightUnit)}</div>
+                  <div className="grid-3">
+                    <div className="tile">
+                      <span className="tile-label">5% Loss</span>
+                      <span className="tile-value" style={{ fontSize: 15, color: curKg <= m5 ? 'var(--green)' : undefined }}>
+                        {formatWeight(m5, state.weightUnit)}
+                      </span>
+                    </div>
+                    <div className="tile">
+                      <span className="tile-label">10% Loss</span>
+                      <span className="tile-value" style={{ fontSize: 15, color: curKg <= m10 ? 'var(--green)' : undefined }}>
+                        {formatWeight(m10, state.weightUnit)}
+                      </span>
+                    </div>
+                    <div className="tile">
+                      <span className="tile-label">Target</span>
+                      <span className="tile-value" style={{ fontSize: 15, color: curKg <= target ? 'var(--green)' : undefined }}>
+                        {formatWeight(target, state.weightUnit)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="small muted">
+                    Target pace: {state.profile.paceMinKgPerWeek}–{state.profile.paceMaxKgPerWeek} kg/week
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+
+          {/* Adherence & Heatmaps */}
+          <div className="card col" style={{ gap: 10 }}>
+            <h2 style={{ margin: 0 }}>Adherence</h2>
+            <div className="grid-2">
+              <div className="tile">
+                <span className="tile-label">7-Day Average</span>
+                <span className="tile-value">{Math.round(avg7 * 100)}%</span>
+              </div>
+              <div className="tile">
+                <span className="tile-label">30-Day Average</span>
+                <span className="tile-value">{Math.round(avg30 * 100)}%</span>
+              </div>
+            </div>
+            <div className="small muted">Last 7 Days</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6 }}>
+              {series7.map((d) => (
+                <div key={d.key} className="col" style={{ alignItems: 'center', gap: 3 }}>
+                  <div
+                    style={{
+                      width: '100%',
+                      height: 34,
+                      borderRadius: 8,
+                      background: heatColor(d.value),
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: d.value > 0 ? '#fff' : 'var(--muted)',
+                    }}
+                  >
+                    {Math.round(d.value * 100)}
+                  </div>
+                  <span className="small muted">{d.date.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
+                </div>
+              ))}
+            </div>
+            <div className="small muted">Last 30 Days Heatmap</div>
+            <div className="heatmap-30">
+              {series30.map((d) => (
+                <div
+                  key={d.key}
+                  className="heatmap-cell"
+                  title={`${d.key}: ${Math.round(d.value * 100)}%`}
+                  style={{ background: heatColor(d.value) }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Weekly Consistency Chart */}
+          <div className="card col" style={{ gap: 8 }}>
+            <h2 style={{ margin: 0 }}>Weekly Consistency (8 Weeks)</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 6, alignItems: 'end', height: 130 }}>
+              {weeks.map((w, i) => (
+                <div key={i} className="col" style={{ alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: 3 }}>
+                  <span style={{ fontSize: 10, color: 'var(--muted)' }}>{w.pct}%</span>
+                  <div
+                    style={{
+                      width: '100%',
+                      height: `${Math.max((w.pct / 100) * 90, 4)}px`,
+                      borderRadius: 5,
+                      background: w.pct >= 80 ? 'var(--green)' : w.pct >= 50 ? 'var(--orange)' : 'var(--red)',
+                    }}
+                  />
+                  <span style={{ fontSize: 9, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{w.label.split(' ')[1]}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Per-Habit Streaks */}
+          <div className="card col" style={{ gap: 6 }}>
+            <h2 style={{ margin: 0 }}>Habit Streaks</h2>
+            <div className="tile">
+              <span className="tile-label">Overall (≥80% day)</span>
+              <span className="tile-value" style={{ color: 'var(--orange)' }}>
+                🔥 {overall.current} days (best {overall.longest})
+              </span>
+            </div>
+            {state.habits
+              .filter((h) => h.isActive)
+              .map((h) => {
+                const st = habitStreaks(state, h);
+                return (
+                  <div key={h.id} className="habit-item row between small">
+                    <span style={{ fontWeight: 500 }}>{h.title}</span>
+                    <span>
+                      <strong>🔥 {st.current}</strong> <span className="muted">(best {st.longest})</span>
+                    </span>
+                  </div>
+                );
+              })}
+          </div>
+        </>
+      )}
+
+      {section === 'calculators' && (
+        <>
+          <div className="card col" style={{ gap: 10 }}>
+            <div className="row">
+              <Calculator size={18} color="var(--accent)" />
+              <h2 style={{ margin: 0 }}>BMI &amp; Calorie Guardrails</h2>
+            </div>
+            <div className="grid-2">
+              <div className="col">
+                <label className="small muted">Height (cm)</label>
+                <input className="input" type="number" value={calcHeight} onChange={(e) => setCalcHeight(e.target.value)} />
+              </div>
+              <div className="col">
+                <label className="small muted">Weight (kg)</label>
+                <input className="input" type="number" step="0.1" value={calcWeight} onChange={(e) => setCalcWeight(e.target.value)} />
+              </div>
+            </div>
+            {bmi !== null && (
+              <div className="grid-2">
+                <div className="tile">
+                  <span className="tile-label">BMI</span>
+                  <span className="tile-value">{bmi.toFixed(1)}</span>
+                  <span className="tile-sub">{bmiCategory(bmi)}</span>
+                </div>
+                <div className="tile">
+                  <span className="tile-label">Healthy Range</span>
+                  <span className="tile-value">{Math.round(healthyLow)}–{Math.round(healthyHigh)} kg</span>
+                  <span className="tile-sub">BMI 18.5–24.9</span>
+                </div>
+                <div className="tile">
+                  <span className="tile-label">RMR / TDEE</span>
+                  <span className="tile-value">{Math.round(rmr)} / {Math.round(tdee)}</span>
+                  <span className="tile-sub">kcal/day</span>
+                </div>
+                <div className="tile">
+                  <span className="tile-label">Calorie Target</span>
+                  <span className="tile-value">{Math.round(calLow)}–{Math.round(calHigh)}</span>
+                  <span className="tile-sub">Never &lt; RMR or 1,200</span>
+                </div>
+              </div>
+            )}
+            <div className="small muted">
+              Protein floor ({state.profile.proteinMinGPerKg}–{state.profile.proteinMaxGPerKg} g/kg):{' '}
+              <strong>
+                {Math.round(state.profile.targetWeightKg * state.profile.proteinMinGPerKg)}–
+                {Math.round(state.profile.targetWeightKg * state.profile.proteinMaxGPerKg)} g/day
+              </strong>{' '}
+              (goal weight reference).
+            </div>
+          </div>
+
+          <div className="card col" style={{ gap: 10 }}>
+            <h2 style={{ margin: 0 }}>Body Measurements &amp; U.S. Navy Body Fat %</h2>
+            <div className="grid-2">
+              <input className="input" type="number" step="0.1" placeholder="Waist at navel (cm)" value={waist} onChange={(e) => setWaist(e.target.value)} />
+              <input className="input" type="number" step="0.1" placeholder="Neck (cm)" value={neck} onChange={(e) => setNeck(e.target.value)} />
+              <input className="input" type="number" step="0.1" placeholder="Hips (cm)" value={hips} onChange={(e) => setHips(e.target.value)} />
+              <input className="input" type="number" step="0.1" placeholder="Chest (cm)" value={chest} onChange={(e) => setChest(e.target.value)} />
+              <input className="input" type="number" step="0.1" placeholder="Thigh (cm)" value={thigh} onChange={(e) => setThigh(e.target.value)} />
+            </div>
+            {(whtr !== null || bodyFat !== null) && (
+              <div className="grid-2">
+                {whtr !== null && (
+                  <div className="tile">
+                    <span className="tile-label">Waist-to-Height</span>
+                    <span className="tile-value">{whtr.toFixed(2)}</span>
+                    <span className="tile-sub">{whtr < 0.5 ? 'Healthy (< 0.50)' : 'Aim < 0.50'}</span>
+                  </div>
+                )}
+                {bodyFat !== null && (
+                  <div className="tile">
+                    <span className="tile-label">Body Fat (U.S. Navy)</span>
+                    <span className="tile-value">{bodyFat.toFixed(1)}%</span>
+                    <span className="tile-sub">Lean ≈ {(wNum * (1 - bodyFat / 100)).toFixed(1)} kg</span>
+                  </div>
+                )}
+              </div>
+            )}
+            <button className="btn btn-primary" onClick={saveMeasurement} disabled={waistNum <= 0}>
+              Save Measurements
+            </button>
+            {measMsg && <div className="small" style={{ color: 'var(--green)' }}>{measMsg}</div>}
+            {state.measurements.slice(0, 8).map((m) => (
+              <div key={m.id} className="habit-item row between small">
+                <div>
+                  <strong>{new Date(m.date).toLocaleDateString()}</strong> · Waist {m.waistCm} · Neck {m.neckCm} · Hips {m.hipsCm} cm
+                </div>
+                <button
+                  className="btn-ghost"
+                  onClick={() => updateState((p) => ({ ...p, measurements: p.measurements.filter((x) => x.id !== m.id) }))}
+                >
+                  <Trash2 size={14} color="var(--muted)" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {section === 'skincare' && (
+        <>
+          {(['AM', 'PM'] as const).map((period) => {
+            const required = period === 'AM' ? SKINCARE_AM : SKINCARE_PM;
+            const steps = period === 'AM' ? [...SKINCARE_AM, SKINCARE_AM_OPTIONAL] : SKINCARE_PM;
+            const doneSet = new Set(state.skincare[`${todayKey}|${period}`]?.completedSteps ?? []);
+            const complete = required.every((s) => doneSet.has(s));
+            return (
+              <div key={period} className="card col" style={{ gap: 6 }}>
+                <div className="row between">
+                  <div className="row">
+                    <Sparkles size={16} color={period === 'AM' ? 'var(--orange)' : 'var(--purple)'} />
+                    <h2 style={{ margin: 0 }}>
+                      {period === 'AM' ? 'Morning (08:15–08:25)' : 'Evening (20:30–20:40)'}
+                    </h2>
+                  </div>
+                  {complete && <span className="small" style={{ color: 'var(--green)', fontWeight: 700 }}>Complete ✓</span>}
+                </div>
+                {steps.map((s) => {
+                  const checked = doneSet.has(s);
+                  return (
+                    <button
+                      key={s}
+                      className="habit-item row"
+                      style={{ background: 'none', border: 'none', borderBottom: '1px solid var(--border)', width: '100%', textAlign: 'left', color: 'var(--text)', cursor: 'pointer' }}
+                      onClick={() => toggleSkin(period, s, required)}
+                    >
+                      {checked ? <CheckCircle2 size={20} color="var(--green)" /> : <Circle size={20} color="var(--muted)" />}
+                      <span style={{ fontSize: 14 }}>{s}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+
+          <div className="card col" style={{ gap: 10 }}>
+            <h2 style={{ margin: 0 }}>Skincare Streaks (14 Days)</h2>
+            {(() => {
+              const am = skincareStreak(state, 'AM', SKINCARE_AM);
+              const pm = skincareStreak(state, 'PM', SKINCARE_PM);
+              const d14 = lastNDays(14);
+              return (
+                <>
+                  <div className="grid-2">
+                    <div className="tile">
+                      <span className="tile-label">AM Streak</span>
+                      <span className="tile-value" style={{ color: 'var(--orange)' }}>{am.current} d</span>
+                      <span className="tile-sub">best {am.longest} d</span>
+                    </div>
+                    <div className="tile">
+                      <span className="tile-label">PM Streak</span>
+                      <span className="tile-value" style={{ color: 'var(--purple)' }}>{pm.current} d</span>
+                      <span className="tile-sub">best {pm.longest} d</span>
+                    </div>
+                  </div>
+                  {(['AM', 'PM'] as const).map((period) => {
+                    const req = period === 'AM' ? SKINCARE_AM : SKINCARE_PM;
+                    return (
+                      <div key={period} className="row" style={{ gap: 4 }}>
+                        <span className="small" style={{ width: 24, fontWeight: 700 }}>{period}</span>
+                        {d14.map((d) => {
+                          const k = dateKeyFor(d, tz);
+                          const set = new Set(state.skincare[`${k}|${period}`]?.completedSteps ?? []);
+                          const ok = req.every((r) => set.has(r));
+                          return (
+                            <div
+                              key={k}
+                              style={{
+                                flex: 1,
+                                height: 14,
+                                borderRadius: 3,
+                                background: ok ? 'var(--green)' : 'rgba(156,163,175,0.22)',
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </>
+              );
+            })()}
+          </div>
+
+          <div className="card col" style={{ gap: 8 }}>
+            <div className="row">
+              <Stethoscope size={18} color="var(--red)" />
+              <h2 style={{ margin: 0 }}>Medical Check-In Reminder</h2>
+            </div>
+            <div className="small muted">
+              Track baseline labs (CBC, ferritin/iron, vitamin D, B12, thyroid, lipid panel), blood pressure, and HbA1c every{' '}
+              {state.profile.medicalCheckInIntervalDays} days.
+            </div>
+            <div className="small">
+              Last check-in: <strong>{state.profile.lastMedicalCheckIn ?? 'Not logged yet'}</strong>
+            </div>
+            <button
+              className="btn btn-primary"
+              onClick={() =>
+                updateState((p) => ({
+                  ...p,
+                  profile: { ...p.profile, lastMedicalCheckIn: todayKey },
+                }))
+              }
+            >
+              Mark Medical Check-In Completed Today
+            </button>
+          </div>
+        </>
+      )}
+
+      {section === 'wearables' && (
+        <div className="card col" style={{ gap: 10 }}>
+          <div className="row">
+            <Activity size={18} color="var(--accent)" />
+            <h2 style={{ margin: 0 }}>WHOOP &amp; Apple Health Import</h2>
+          </div>
+          <div className="small muted">
+            Import WHOOP CSV exports (<code>physiological_cycles.csv</code>, <code>sleeps.csv</code>) or generic wearable CSV/JSON files (steps, active energy, sleep hours, resting HR, HRV, recovery). Everything is parsed locally in your browser — zero upload.
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".csv,.json,.txt"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleWearableUpload(f);
+              e.target.value = '';
+            }}
+          />
+          <button className="btn btn-primary" onClick={() => fileRef.current?.click()}>
+            <Upload size={16} /> Import WHOOP / Wearable CSV or JSON
+          </button>
+          {wearMsg && <div className="small" style={{ color: 'var(--green)' }}>{wearMsg}</div>}
+          {state.wearables.length === 0 && <div className="muted">No wearable data imported yet.</div>}
+          {state.wearables.slice(0, 30).map((m) => (
+            <div key={m.id} className="habit-item col" style={{ gap: 2 }}>
+              <strong className="small">{m.dateKey} · {m.source}</strong>
+              <span className="small muted">
+                {[
+                  m.recoveryScore !== undefined ? `Recovery ${Math.round(m.recoveryScore)}%` : null,
+                  m.strain !== undefined ? `Strain ${m.strain.toFixed(1)}` : null,
+                  m.sleepHours !== undefined ? `Sleep ${m.sleepHours.toFixed(1)}h` : null,
+                  m.restingHR !== undefined ? `RHR ${Math.round(m.restingHR)}` : null,
+                  m.hrvMs !== undefined ? `HRV ${Math.round(m.hrvMs)}ms` : null,
+                  m.steps !== undefined ? `${Math.round(m.steps)} steps` : null,
+                  m.activeKcal !== undefined ? `${Math.round(m.activeKcal)} kcal` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'No recognized columns'}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {section === 'summary' && (
+        <div className="col" style={{ gap: 12 }}>
+          <div className="summary-gradient col" style={{ gap: 12 }}>
+            <div className="row between">
+              <strong style={{ color: 'var(--accent)' }}>🔥 Iron &amp; Glow</strong>
+              <span className="small muted">Last 7 Days</span>
+            </div>
+            <div style={{ fontSize: 22, fontWeight: 800 }}>Weekly Progress</div>
+            <div className="grid-2">
+              <div className="tile">
+                <span className="tile-label">7-Day Avg Weight</span>
+                <span className="tile-value">{rolling7 !== undefined ? formatWeight(rolling7, state.weightUnit) : '—'}</span>
+              </div>
+              <div className="tile">
+                <span className="tile-label">Weekly Change</span>
+                <span className="tile-value">
+                  {wkDelta !== null
+                    ? `${wkDelta >= 0 ? '+' : ''}${toDisplayWeight(wkDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}`
+                    : '—'}
+                </span>
+              </div>
+              <div className="tile">
+                <span className="tile-label">Total Lost</span>
+                <span className="tile-value">{formatWeight(lostKg, state.weightUnit)}</span>
+              </div>
+              <div className="tile">
+                <span className="tile-label">Adherence</span>
+                <span className="tile-value">{Math.round(avg7 * 100)}%</span>
+              </div>
+              <div className="tile">
+                <span className="tile-label">Workouts</span>
+                <span className="tile-value">{weekWorkouts.length} ({weekStrength} str)</span>
+              </div>
+              <div className="tile">
+                <span className="tile-label">Alcohol-Free</span>
+                <span className="tile-value">{7 - alcDays.size}/7 days</span>
+              </div>
+              <div className="tile">
+                <span className="tile-label">Avg Water</span>
+                <span className="tile-value">{avgWater} mL</span>
+              </div>
+              <div className="tile">
+                <span className="tile-label">Overall Streak</span>
+                <span className="tile-value">{overall.current} days</span>
+              </div>
+            </div>
+          </div>
+          <button className="btn btn-primary" onClick={shareSummary}>
+            <Share2 size={16} /> Share / Copy Weekly Summary
+          </button>
+          {shareMsg && <div className="small" style={{ color: 'var(--green)', textAlign: 'center' }}>{shareMsg}</div>}
+        </div>
+      )}
+    </div>
+  );
+}

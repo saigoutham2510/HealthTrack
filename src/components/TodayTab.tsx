@@ -1,0 +1,344 @@
+import { useState } from 'react';
+import {
+  CheckCircle2,
+  Circle,
+  Flame,
+  MinusCircle,
+  RotateCcw,
+  ChevronDown,
+  ChevronUp,
+  Bell,
+} from 'lucide-react';
+import type { AppState, HabitBlock, HabitStatus } from '../types';
+import { activeTimeZone, dateKeyFor } from '../data/seed';
+import {
+  bmiCategory,
+  calcBMI,
+  formatMinutes,
+  formatWeight,
+  fromDisplayWeight,
+  getHabitStatus,
+  habitStreaks,
+  isScheduledOn,
+  overallStreaks,
+  toDisplayWeight,
+  weeklyWeightChange,
+  weightSeries,
+} from '../utils/analytics';
+
+interface Props {
+  state: AppState;
+  updateState: (fn: (prev: AppState) => AppState) => void;
+}
+
+export function TodayTab({ state, updateState }: Props) {
+  const [weightInput, setWeightInput] = useState('');
+  const [weightMsg, setWeightMsg] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const now = new Date();
+  const tz = activeTimeZone(state.profile);
+  const todayKey = dateKeyFor(now, tz);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  const todaysBlocks = state.habits
+    .filter((h) => isScheduledOn(h, now))
+    .sort((a, b) => a.startMinutes - b.startMinutes);
+
+  const doneCount = todaysBlocks.filter((h) => getHabitStatus(state, h.id, todayKey) === 'done').length;
+  const skippedCount = todaysBlocks.filter((h) => getHabitStatus(state, h.id, todayKey) === 'skipped').length;
+  const pendingCount = todaysBlocks.length - doneCount - skippedCount;
+  const pct = todaysBlocks.length ? doneCount / todaysBlocks.length : 0;
+  const streak = overallStreaks(state);
+
+  const nextUp = todaysBlocks.find(
+    (b) =>
+      !b.isGuardrail &&
+      b.endMinutes >= nowMinutes &&
+      getHabitStatus(state, b.id, todayKey) === 'pending'
+  );
+
+  // Weight stats
+  const sortedWeights = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
+  const latest = sortedWeights[sortedWeights.length - 1];
+  const series = weightSeries(sortedWeights, tz);
+  const rolling7 = series[series.length - 1]?.rollingAvg;
+  const weeklyDelta = weeklyWeightChange(sortedWeights);
+  const startKg = state.profile.startingWeightKg || sortedWeights[0]?.weightKg || 0;
+  const lostKg = latest ? startKg - latest.weightKg : 0;
+  const lostPct = startKg > 0 ? (lostKg / startKg) * 100 : 0;
+  const bmi = latest ? calcBMI(latest.weightKg, state.profile.heightCm) : null;
+  const toTarget = latest ? Math.max(latest.weightKg - state.profile.targetWeightKg, 0) : 0;
+
+  const setHabit = (block: HabitBlock, status: HabitStatus) => {
+    updateState((prev) => ({
+      ...prev,
+      habitLogs: {
+        ...prev.habitLogs,
+        [`${block.id}|${todayKey}`]: {
+          habitID: block.id,
+          dateKey: todayKey,
+          status,
+          updatedAt: new Date().toISOString(),
+        },
+      },
+    }));
+  };
+
+  const logWeight = () => {
+    const val = Number(weightInput.replace(',', '.'));
+    if (!Number.isFinite(val) || val <= 0) {
+      setWeightMsg('Enter a valid number.');
+      return;
+    }
+    const kg = fromDisplayWeight(val, state.weightUnit);
+    if (kg < 25 || kg > 350) {
+      setWeightMsg('Weight looks out of range.');
+      return;
+    }
+    updateState((prev) => {
+      const rest = prev.weights.filter((w) => dateKeyFor(new Date(w.date), tz) !== todayKey);
+      return {
+        ...prev,
+        weights: [
+          ...rest,
+          { id: `w-${todayKey}`, date: new Date().toISOString(), weightKg: kg, note: '', source: 'manual' },
+        ],
+      };
+    });
+    setWeightInput('');
+    setWeightMsg(`Logged ${formatWeight(kg, state.weightUnit)}`);
+  };
+
+  const ringR = 30;
+  const ringC = 2 * Math.PI * ringR;
+
+  return (
+    <div className="content">
+      {/* Header Completion Ring */}
+      <div className="card row" style={{ gap: 16 }}>
+        <svg width="76" height="76" viewBox="0 0 76 76" style={{ flexShrink: 0 }}>
+          <circle cx="38" cy="38" r={ringR} fill="none" stroke="var(--accent-soft)" strokeWidth="8" />
+          <circle
+            cx="38"
+            cy="38"
+            r={ringR}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={ringC}
+            strokeDashoffset={ringC * (1 - pct)}
+            transform="rotate(-90 38 38)"
+          />
+          <text x="38" y="43" textAnchor="middle" fill="var(--text)" fontSize="15" fontWeight="700">
+            {Math.round(pct * 100)}%
+          </text>
+        </svg>
+        <div className="col" style={{ gap: 3 }}>
+          <div style={{ fontSize: 18, fontWeight: 700 }}>
+            {now.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+          </div>
+          <div className="muted">
+            {doneCount} done · {skippedCount} skipped · {pendingCount} pending
+          </div>
+          <div className="row small" style={{ color: 'var(--orange)', fontWeight: 700, gap: 4 }}>
+            <Flame size={14} /> Streak {streak.current} d (best {streak.longest} d)
+          </div>
+        </div>
+      </div>
+
+      {/* One-Field Weight Logger */}
+      <div className="card col" style={{ gap: 10 }}>
+        <div className="row between">
+          <h2 style={{ margin: 0 }}>Morning Weigh-In</h2>
+          <div className="segmented" style={{ width: 104 }}>
+            {(['kg', 'lbs'] as const).map((u) => (
+              <button
+                key={u}
+                className={state.weightUnit === u ? 'active' : ''}
+                onClick={() => updateState((p) => ({ ...p, weightUnit: u }))}
+              >
+                {u}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="row">
+          <input
+            className="input"
+            type="number"
+            inputMode="decimal"
+            step="0.1"
+            placeholder={`Weight in ${state.weightUnit}`}
+            value={weightInput}
+            onChange={(e) => setWeightInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && logWeight()}
+          />
+          <button className="btn btn-primary" onClick={logWeight} disabled={!weightInput.trim()}>
+            Log
+          </button>
+        </div>
+        {weightMsg && (
+          <div className="small" style={{ color: weightMsg.startsWith('Logged') ? 'var(--green)' : 'var(--red)' }}>
+            {weightMsg}
+          </div>
+        )}
+        <div className="grid-2">
+          <div className="tile">
+            <span className="tile-label">Latest</span>
+            <span className="tile-value">{latest ? formatWeight(latest.weightKg, state.weightUnit) : '—'}</span>
+            <span className="tile-sub">
+              {latest ? new Date(latest.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}
+            </span>
+          </div>
+          <div className="tile">
+            <span className="tile-label">7-Day Avg</span>
+            <span className="tile-value">
+              {rolling7 !== undefined ? formatWeight(rolling7, state.weightUnit) : '—'}
+            </span>
+            <span className="tile-sub">Rolling average</span>
+          </div>
+          <div className="tile">
+            <span className="tile-label">Weekly Change</span>
+            <span
+              className="tile-value"
+              style={{ color: weeklyDelta !== null ? (weeklyDelta <= 0 ? 'var(--green)' : 'var(--red)') : undefined }}
+            >
+              {weeklyDelta !== null
+                ? `${weeklyDelta >= 0 ? '+' : ''}${toDisplayWeight(weeklyDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}`
+                : '—'}
+            </span>
+            <span className="tile-sub">vs. prior 7 days</span>
+          </div>
+          <div className="tile">
+            <span className="tile-label">Live BMI</span>
+            <span className="tile-value">{bmi !== null ? bmi.toFixed(1) : '—'}</span>
+            <span className="tile-sub">{bmi !== null ? bmiCategory(bmi) : ''}</span>
+          </div>
+          <div className="tile">
+            <span className="tile-label">Total Lost</span>
+            <span className="tile-value" style={{ color: lostKg >= 0 ? 'var(--green)' : 'var(--red)' }}>
+              {formatWeight(lostKg, state.weightUnit)}
+            </span>
+            <span className="tile-sub">{lostPct.toFixed(1)}% of start</span>
+          </div>
+          <div className="tile">
+            <span className="tile-label">To Target</span>
+            <span className="tile-value">{formatWeight(toTarget, state.weightUnit)}</span>
+            <span className="tile-sub">Goal {formatWeight(state.profile.targetWeightKg, state.weightUnit)}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Next Up */}
+      {nextUp && (
+        <div className="card row between">
+          <div className="row" style={{ minWidth: 0 }}>
+            <Bell size={20} color="var(--accent)" style={{ flexShrink: 0 }} />
+            <div className="col" style={{ gap: 2, minWidth: 0 }}>
+              <span className="small muted">
+                {nextUp.startMinutes <= nowMinutes
+                  ? 'Happening now'
+                  : `Up next · ${formatMinutes(nextUp.startMinutes)}–${formatMinutes(nextUp.endMinutes)}`}
+              </span>
+              <strong style={{ fontSize: 14 }}>{nextUp.title}</strong>
+            </div>
+          </div>
+          <button className="btn btn-primary btn-sm" onClick={() => setHabit(nextUp, 'done')}>
+            Done
+          </button>
+        </div>
+      )}
+
+      {/* Daily Checklist */}
+      <div className="card">
+        <h2>Daily Checklist</h2>
+        {todaysBlocks.length === 0 && <div className="muted">No habits scheduled today.</div>}
+        {todaysBlocks.map((block) => {
+          const status = getHabitStatus(state, block.id, todayKey);
+          const st = habitStreaks(state, block);
+          const open = expandedId === block.id;
+          return (
+            <div key={block.id} className="habit-item">
+              <div className="row between" style={{ gap: 8 }}>
+                <div className="row" style={{ flex: 1, minWidth: 0 }}>
+                  <button
+                    className="btn-ghost"
+                    aria-label="Toggle done"
+                    onClick={() => setHabit(block, status === 'done' ? 'pending' : 'done')}
+                  >
+                    {status === 'done' ? (
+                      <CheckCircle2 size={22} color="var(--green)" />
+                    ) : status === 'skipped' ? (
+                      <MinusCircle size={22} color="var(--orange)" />
+                    ) : (
+                      <Circle size={22} color="var(--muted)" />
+                    )}
+                  </button>
+                  <div
+                    className="col"
+                    style={{ gap: 2, flex: 1, minWidth: 0, cursor: 'pointer' }}
+                    onClick={() => setExpandedId(open ? null : block.id)}
+                  >
+                    <div
+                      style={{
+                        fontSize: 14,
+                        fontWeight: 600,
+                        textDecoration: status === 'done' ? 'line-through' : 'none',
+                        color: status === 'skipped' ? 'var(--muted)' : 'var(--text)',
+                      }}
+                    >
+                      {block.title}
+                    </div>
+                    <div className="row small muted" style={{ gap: 8 }}>
+                      <span>
+                        {block.isGuardrail
+                          ? 'All-day guardrail'
+                          : `${formatMinutes(block.startMinutes)}–${formatMinutes(block.endMinutes)}`}
+                      </span>
+                      {st.current > 0 && (
+                        <span style={{ color: 'var(--orange)', fontWeight: 600 }}>🔥 {st.current}d</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className="row" style={{ gap: 4 }}>
+                  {status !== 'skipped' ? (
+                    <button
+                      className="btn btn-sm"
+                      title="Skip"
+                      onClick={() => setHabit(block, 'skipped')}
+                    >
+                      Skip
+                    </button>
+                  ) : (
+                    <button
+                      className="btn btn-sm"
+                      title="Reset to Pending"
+                      onClick={() => setHabit(block, 'pending')}
+                    >
+                      <RotateCcw size={13} />
+                    </button>
+                  )}
+                  <button
+                    className="btn-ghost"
+                    aria-label="Details"
+                    onClick={() => setExpandedId(open ? null : block.id)}
+                  >
+                    {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
+                </div>
+              </div>
+              {open && (
+                <div className="small muted" style={{ paddingLeft: 38, paddingTop: 6 }}>
+                  {block.details}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

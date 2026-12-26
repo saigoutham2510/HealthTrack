@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from 'react';
+import { Sun, Dumbbell, UtensilsCrossed, Droplets, TrendingUp, Settings } from 'lucide-react';
+import type { AppState } from './types';
+import { loadState, saveState } from './utils/transfer';
+import { formatMinutes, isScheduledOn } from './utils/analytics';
+import { TodayTab } from './components/TodayTab';
+import { WorkoutsTab } from './components/WorkoutsTab';
+import { RecipesTab } from './components/RecipesTab';
+import { DrinksTab } from './components/DrinksTab';
+import { ProgressTab } from './components/ProgressTab';
+import { SettingsModal } from './components/SettingsModal';
+
+type Tab = 'today' | 'workouts' | 'recipes' | 'drinks' | 'progress';
+
+const TABS: { id: Tab; label: string; title: string; icon: typeof Sun }[] = [
+  { id: 'today', label: 'Today', title: 'Iron & Glow', icon: Sun },
+  { id: 'workouts', label: 'Workouts', title: 'Workouts', icon: Dumbbell },
+  { id: 'recipes', label: 'Recipes', title: 'Recipes', icon: UtensilsCrossed },
+  { id: 'drinks', label: 'Drinks', title: 'Drinks', icon: Droplets },
+  { id: 'progress', label: 'Progress', title: 'Progress', icon: TrendingUp },
+];
+
+export default function App() {
+  const [state, setState] = useState<AppState>(() => loadState());
+  const [tab, setTab] = useState<Tab>('today');
+  const [showSettings, setShowSettings] = useState(false);
+  const firedRef = useRef<Set<string>>(new Set());
+
+  const updateState = (fn: (prev: AppState) => AppState) => {
+    setState((prev) => {
+      const next = fn(prev);
+      saveState(next);
+      return next;
+    });
+  };
+
+  // Apply System / Light / Dark theme
+  useEffect(() => {
+    const apply = () => {
+      const dark =
+        state.theme === 'dark' ||
+        (state.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    };
+    apply();
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [state.theme]);
+
+  // Local 5-minute-before and start-time notifications while app is open
+  useEffect(() => {
+    if (!state.notificationsEnabled || typeof Notification === 'undefined') return;
+    const check = () => {
+      if (Notification.permission !== 'granted') return;
+      const now = new Date();
+      const mins = now.getHours() * 60 + now.getMinutes();
+      const dayTag = now.toISOString().slice(0, 10);
+      for (const h of state.habits) {
+        if (!h.notify || !isScheduledOn(h, now)) continue;
+        const preKey = `${dayTag}-${h.id}-pre`;
+        const startKey = `${dayTag}-${h.id}-start`;
+        if (mins === h.startMinutes - 5 && !firedRef.current.has(preKey)) {
+          firedRef.current.add(preKey);
+          new Notification(`In 5 min: ${h.title}`, {
+            body: `${formatMinutes(h.startMinutes)}–${formatMinutes(h.endMinutes)} · ${h.details}`,
+          });
+        } else if (mins === h.startMinutes && !firedRef.current.has(startKey)) {
+          firedRef.current.add(startKey);
+          new Notification(h.title, { body: `Starting now. ${h.details}` });
+        }
+      }
+    };
+    check();
+    const id = window.setInterval(check, 30_000);
+    return () => clearInterval(id);
+  }, [state.habits, state.notificationsEnabled]);
+
+  const activeTab = TABS.find((t) => t.id === tab) ?? TABS[0];
+
+  return (
+    <div className="app-shell">
+      <header className="top-bar">
+        <h1>{activeTab.title}</h1>
+        <button className="icon-btn" aria-label="Settings" onClick={() => setShowSettings(true)}>
+          <Settings size={19} />
+        </button>
+      </header>
+
+      <main>
+        {tab === 'today' && <TodayTab state={state} updateState={updateState} />}
+        {tab === 'workouts' && <WorkoutsTab state={state} updateState={updateState} />}
+        {tab === 'recipes' && <RecipesTab state={state} updateState={updateState} />}
+        {tab === 'drinks' && <DrinksTab state={state} updateState={updateState} />}
+        {tab === 'progress' && <ProgressTab state={state} updateState={updateState} />}
+      </main>
+
+      <nav className="tab-bar" aria-label="Main navigation">
+        <div className="tab-bar-inner">
+          {TABS.map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                className={`tab-btn ${tab === t.id ? 'active' : ''}`}
+                onClick={() => setTab(t.id)}
+              >
+                <Icon size={21} />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {showSettings && (
+        <SettingsModal
+          state={state}
+          updateState={updateState}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+    </div>
+  );
+}
