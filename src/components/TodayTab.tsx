@@ -13,6 +13,7 @@ import {
 import type { AppState, HabitBlock, HabitStatus } from '../types';
 import { activeTimeZone, dateKeyFor } from '../data/seed';
 import { EXERCISES, exerciseVideoURL, type Exercise } from '../data/exercises';
+import { PlateVisual } from './PlateVisual';
 import {
   bmiCategory,
   calcBMI,
@@ -434,12 +435,7 @@ export function TodayTab({ state, updateState }: Props) {
                               <strong style={{ color: 'var(--accent)' }}>Plate Ratio (Fat-Loss + Muscle)</strong>
                               <span className="muted">P 35% · C 40% · F 25%</span>
                             </div>
-                            <div style={{ display: 'flex', height: 10, borderRadius: 999, overflow: 'hidden', gap: 2 }}>
-                              <div style={{ width: '50%', background: 'var(--green)' }} title="50% Veggies/Fiber" />
-                              <div style={{ width: '30%', background: 'var(--accent)' }} title="30% Lean Protein" />
-                              <div style={{ width: '15%', background: 'var(--orange)' }} title="15% Smart Carbs" />
-                              <div style={{ width: '5%', background: 'var(--purple)' }} title="5% Measured Fat" />
-                            </div>
+                            <PlateVisual compact />
                             <div className="small">
                               <strong style={{ color: 'var(--green)' }}>½ Plate (50%) Veggies:</strong> Palak, bhindi, kachumber salad, broccoli, cucumber raita
                             </div>

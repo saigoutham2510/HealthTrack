@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Shuffle, Plus, Wand2, Trash2, X, Sparkles, Share2 } from 'lucide-react';
 import type { AppState, DietPreference, MealPlanDay, MealType, Recipe } from '../types';
 import { RECIPES, allowedDiets, decodeRecipeText } from '../data/recipes';
+import { PlateVisual } from './PlateVisual';
 
 interface Props {
   state: AppState;
@@ -128,12 +129,7 @@ export function RecipesTab({ state, updateState }: Props) {
             P 35% · C 40% · F 25%
           </span>
         </div>
-        <div style={{ display: 'flex', height: 10, borderRadius: 999, overflow: 'hidden', gap: 2 }}>
-          <div style={{ width: '50%', background: 'var(--green)' }} />
-          <div style={{ width: '30%', background: 'var(--accent)' }} />
-          <div style={{ width: '15%', background: 'var(--orange)' }} />
-          <div style={{ width: '5%', background: 'var(--purple)' }} />
-        </div>
+        <PlateVisual />
         <div className="grid-2 small">
           <div>
             <strong style={{ color: 'var(--green)' }}>50% Veggies:</strong> Salad, palak, bhindi, raita
