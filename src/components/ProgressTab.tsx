@@ -762,11 +762,23 @@ export function ProgressTab({ state, updateState }: Props) {
         <>
           {(['AM', 'PM'] as const).map((period) => {
             const required = period === 'AM' ? SKINCARE_AM : SKINCARE_PM;
-            const steps = period === 'AM' ? [...SKINCARE_AM, SKINCARE_AM_OPTIONAL] : SKINCARE_PM;
+            const steps =
+              period === 'AM'
+                ? [
+                    { name: SKINCARE_AM[0], wait: 'Next step in 30–60 sec (pat lightly damp)' },
+                    { name: SKINCARE_AM[1], wait: 'Wait 2–3 min before SPF' },
+                    { name: SKINCARE_AM[2], wait: 'Wait 10–15 min before direct sun' },
+                    { name: SKINCARE_AM_OPTIONAL, wait: 'Apply on dry skin · wait 1–2 min before moisturizer' },
+                  ]
+                : [
+                    { name: SKINCARE_PM[0], wait: 'Wait 5–10 min until fully dry before treatment' },
+                    { name: SKINCARE_PM[1], wait: 'Wait 2–5 min to absorb before moisturizer' },
+                    { name: SKINCARE_PM[2], wait: 'Wait 5 min before laying face on pillow' },
+                  ];
             const doneSet = new Set(state.skincare[`${todayKey}|${period}`]?.completedSteps ?? []);
             const complete = required.every((s) => doneSet.has(s));
             return (
-              <div key={period} className="card col" style={{ gap: 6 }}>
+              <div key={period} className="card col" style={{ gap: 8 }}>
                 <div className="row between">
                   <div className="row">
                     <Sparkles size={16} color={period === 'AM' ? 'var(--orange)' : 'var(--purple)'} />
@@ -776,17 +788,27 @@ export function ProgressTab({ state, updateState }: Props) {
                   </div>
                   {complete && <span className="small" style={{ color: 'var(--green)', fontWeight: 700 }}>Complete ✓</span>}
                 </div>
-                {steps.map((s) => {
-                  const checked = doneSet.has(s);
+                {steps.map((s, idx) => {
+                  const checked = doneSet.has(s.name);
                   return (
                     <button
-                      key={s}
-                      className="habit-item row"
-                      style={{ background: 'none', border: 'none', borderBottom: '1px solid var(--border)', width: '100%', textAlign: 'left', color: 'var(--text)', cursor: 'pointer' }}
-                      onClick={() => toggleSkin(period, s, required)}
+                      key={s.name}
+                      className={`skin-step ${checked ? 'done' : ''}`}
+                      onClick={() => toggleSkin(period, s.name, required)}
                     >
-                      {checked ? <CheckCircle2 size={20} color="var(--green)" /> : <Circle size={20} color="var(--muted)" />}
-                      <span style={{ fontSize: 14 }}>{s}</span>
+                      {checked ? (
+                        <CheckCircle2 size={20} color="var(--green)" style={{ flexShrink: 0 }} />
+                      ) : (
+                        <Circle size={20} color="var(--muted)" style={{ flexShrink: 0 }} />
+                      )}
+                      <div className="col" style={{ gap: 2 }}>
+                        <span style={{ fontSize: 14, fontWeight: 600 }}>
+                          {idx + 1}. {s.name}
+                        </span>
+                        <span style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600 }}>
+                          ⏱ {s.wait}
+                        </span>
+                      </div>
                     </button>
                   );
                 })}

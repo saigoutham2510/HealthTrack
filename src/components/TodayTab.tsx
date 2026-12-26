@@ -737,15 +737,15 @@ export function TodayTab({ state, updateState }: Props) {
                       const steps =
                         period === 'AM'
                           ? [
-                              { name: SKINCARE_AM[0], hint: 'Gentle cleanser · 30s lukewarm rinse' },
-                              { name: SKINCARE_AM[1], hint: 'Lightweight oil-free moisturizer' },
-                              { name: SKINCARE_AM[2], hint: 'Broad-spectrum SPF 30+ · 2 finger lengths' },
-                              { name: SKINCARE_AM_OPTIONAL, hint: 'Optional antioxidant glow boost before SPF' },
+                              { name: SKINCARE_AM[0], hint: 'Gentle cleanser · 30s lukewarm rinse, pat lightly damp', wait: 'Next step in 30–60 sec' },
+                              { name: SKINCARE_AM[1], hint: 'Lightweight oil-free moisturizer on slightly damp skin', wait: 'Wait 2–3 min before SPF' },
+                              { name: SKINCARE_AM[2], hint: 'Broad-spectrum SPF 30+ · 2 finger lengths', wait: 'Wait 10–15 min before sun' },
+                              { name: SKINCARE_AM_OPTIONAL, hint: 'If used, apply after cleanse on dry skin before moisturizer', wait: 'Wait 1–2 min before next step' },
                             ]
                           : [
-                              { name: SKINCARE_PM[0], hint: 'Wash off sunscreen, sweat & oil thoroughly' },
-                              { name: SKINCARE_PM[1], hint: 'Pea-sized retinoid or niacinamide on dry skin' },
-                              { name: SKINCARE_PM[2], hint: 'Barrier-repair night moisturizer' },
+                              { name: SKINCARE_PM[0], hint: 'Wash off sunscreen, sweat & oil thoroughly, pat dry', wait: 'Wait 5–10 min (dry skin) before treatment' },
+                              { name: SKINCARE_PM[1], hint: 'Pea-sized retinoid or niacinamide on fully dry skin', wait: 'Wait 2–5 min before moisturizer' },
+                              { name: SKINCARE_PM[2], hint: 'Barrier-repair night moisturizer to lock in hydration', wait: 'Wait 5 min before pillow' },
                             ];
                       const skinKey = `${todayKey}|${period}`;
                       const doneSet = new Set(state.skincare[skinKey]?.completedSteps ?? []);
@@ -800,12 +800,15 @@ export function TodayTab({ state, updateState }: Props) {
                                 ) : (
                                   <Circle size={18} color="var(--muted)" style={{ flexShrink: 0 }} />
                                 )}
-                                <div className="col" style={{ gap: 1, minWidth: 0 }}>
+                                <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
                                   <span style={{ fontSize: 13, fontWeight: 600 }}>
                                     {idx + 1}. {s.name}
                                   </span>
                                   <span className="small muted" style={{ fontSize: 11.5 }}>
                                     {s.hint}
+                                  </span>
+                                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent)' }}>
+                                    ⏱ {s.wait}
                                   </span>
                                 </div>
                               </button>
