@@ -223,16 +223,42 @@ export function defaultHabits(): HabitBlock[] {
       isActive: true,
     },
     {
+      id: 'habit-yoga-meditation',
+      title: 'Yoga & Meditation (Mental Health)',
+      details: '10 min gentle yoga flow (Surya Namaskar, Cat-Cow, Child’s Pose) + 5 min box breathing / mindfulness to lower stress and cortisol.',
+      kind: 'mindfulness',
+      startMinutes: 7 * 60 + 40,
+      endMinutes: 7 * 60 + 55,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 3,
+      isActive: true,
+    },
+    {
+      id: 'habit-reading',
+      title: 'Read a Book Before Sleep',
+      details: '15–20 min paper book or Kindle (no phone scrolling) to wind down and improve deep sleep.',
+      kind: 'reading',
+      startMinutes: 20 * 60 + 45,
+      endMinutes: 21 * 60 + 5,
+      weekdays: [],
+      notify: true,
+      isGuardrail: false,
+      sortOrder: 18,
+      isActive: true,
+    },
+    {
       id: 'habit-guardrail',
       title: 'Alcohol Pause & Zero Liquid/Grazing Calories',
       details: 'Daily guardrail (80/20 rule: stay consistent 80% of the time; skip mindless sipping or grazing).',
       kind: 'guardrail',
-      startMinutes: 21 * 60,
-      endMinutes: 21 * 60 + 5,
+      startMinutes: 21 * 60 + 10,
+      endMinutes: 21 * 60 + 15,
       weekdays: [],
       notify: true,
       isGuardrail: true,
-      sortOrder: 18,
+      sortOrder: 19,
       isActive: true,
     },
   ];
@@ -247,7 +273,7 @@ export function createInitialState(): AppState {
   yesterday.setHours(7, 30, 0, 0);
 
   return {
-    version: 5,
+    version: 6,
     theme: 'system',
     weightUnit: 'kg',
     waterGoalML: 4000,
@@ -291,6 +317,8 @@ export function createInitialState(): AppState {
     mealPlan: [],
     mealLogs: {},
     dailyCheckIns: {},
+    currentBook: '',
+    readingLogs: {},
     wearables: [],
   };
 }

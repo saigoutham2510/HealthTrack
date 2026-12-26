@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   CheckCheck,
@@ -27,6 +27,10 @@ import {
   Download,
   Plus,
   Trash2,
+  Wind,
+  BookOpen,
+  Play,
+  Pause,
 } from 'lucide-react';
 import type {
   AppState,
@@ -81,12 +85,30 @@ export function TodayTab({ state, updateState }: Props) {
   const [customMealTitle, setCustomMealTitle] = useState('');
   const [customMealProtein, setCustomMealProtein] = useState('');
   const [customMealKcal, setCustomMealKcal] = useState('');
+  const [medDuration, setMedDuration] = useState(300); // 5 min default
+  const [medLeft, setMedLeft] = useState(300);
+  const [medRunning, setMedRunning] = useState(false);
   const [bulkUndo, setBulkUndo] = useState<{
     label: string;
     habitLogs: AppState['habitLogs'];
     drinks: AppState['drinks'];
     skincare: AppState['skincare'];
   } | null>(null);
+
+  useEffect(() => {
+    if (!medRunning) return;
+    const id = window.setInterval(() => {
+      setMedLeft((prev) => {
+        if (prev <= 1) {
+          setMedRunning(false);
+          if ('vibrate' in navigator) navigator.vibrate?.([150, 100, 150]);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [medRunning]);
 
   const now = new Date();
   const tz = activeTimeZone(state.profile);
@@ -474,6 +496,10 @@ export function TodayTab({ state, updateState }: Props) {
         return <span className="cat-dot" style={{ background: 'var(--purple-soft)', color: 'var(--purple)' }}><Sparkles size={14} /></span>;
       case 'curfew':
         return <span className="cat-dot" style={{ background: 'var(--purple-soft)', color: 'var(--purple)' }}><Moon size={14} /></span>;
+      case 'mindfulness':
+        return <span className="cat-dot" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}><Wind size={14} /></span>;
+      case 'reading':
+        return <span className="cat-dot" style={{ background: 'var(--orange-soft)', color: 'var(--orange)' }}><BookOpen size={14} /></span>;
       case 'guardrail':
         return <span className="cat-dot" style={{ background: 'var(--red-soft)', color: 'var(--red)' }}><Shield size={14} /></span>;
       default:
@@ -1403,6 +1429,204 @@ export function TodayTab({ state, updateState }: Props) {
                               </button>
                             );
                           })}
+                        </div>
+                      );
+                    })()
+                  ) : block.kind === 'mindfulness' ? (
+                    (() => {
+                      const elapsed = medDuration - medLeft;
+                      const breathPhase = ['Inhale (4s)', 'Hold (4s)', 'Exhale (4s)', 'Hold (4s)'][
+                        Math.floor((elapsed % 16) / 4)
+                      ];
+                      const yogaSteps = [
+                        { name: 'Surya Namaskar (Sun Salutation)', cue: '4–5 slow breath-paced rounds · ~5 min' },
+                        { name: 'Cat-Cow + Child’s Pose', cue: 'Decompress spine & shoulders · 2 min' },
+                        { name: 'Cobra + Seated Spinal Twist', cue: 'Open chest & release lower back · 2 min' },
+                        { name: 'Box Breathing / Anulom Vilom', cue: '4s in · 4s hold · 4s out · 4s hold · 5 min' },
+                      ];
+                      return (
+                        <div className="col" style={{ gap: 8 }}>
+                          {/* Interactive Meditation & Breathing Timer */}
+                          <div
+                            className="col"
+                            style={{
+                              gap: 8,
+                              background: 'var(--surface-2)',
+                              border: '1px solid var(--border)',
+                              borderRadius: 12,
+                              padding: '10px 12px',
+                            }}
+                          >
+                            <div className="row between">
+                              <strong style={{ fontSize: 13.5, color: 'var(--accent)' }}>
+                                Meditation &amp; Box Breathing Timer
+                              </strong>
+                              <span
+                                style={{
+                                  fontSize: 18,
+                                  fontWeight: 800,
+                                  fontVariantNumeric: 'tabular-nums',
+                                  color: medLeft === 0 ? 'var(--green)' : 'var(--text)',
+                                }}
+                              >
+                                {Math.floor(medLeft / 60)}:{String(medLeft % 60).padStart(2, '0')}
+                              </span>
+                            </div>
+                            {medRunning && (
+                              <div
+                                className="small"
+                                style={{
+                                  textAlign: 'center',
+                                  fontWeight: 700,
+                                  padding: '6px 10px',
+                                  borderRadius: 8,
+                                  background: 'var(--accent-soft)',
+                                  color: 'var(--accent)',
+                                }}
+                              >
+                                {breathPhase}
+                              </div>
+                            )}
+                            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                              {[120, 300, 600, 900].map((sec) => (
+                                <button
+                                  key={sec}
+                                  className={`chip ${medDuration === sec ? 'active' : ''}`}
+                                  style={{ padding: '4px 9px', fontSize: 11.5 }}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setMedRunning(false);
+                                    setMedDuration(sec);
+                                    setMedLeft(sec);
+                                  }}
+                                >
+                                  {sec / 60} min
+                                </button>
+                              ))}
+                            </div>
+                            <div className="row" style={{ gap: 6 }}>
+                              <button
+                                className="btn btn-primary btn-sm"
+                                style={{ flex: 1, justifyContent: 'center' }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (medLeft === 0) setMedLeft(medDuration);
+                                  setMedRunning((r) => !r);
+                                }}
+                              >
+                                {medRunning ? <Pause size={13} /> : <Play size={13} />}
+                                {medRunning ? 'Pause' : medLeft === 0 ? 'Restart' : 'Start Timer'}
+                              </button>
+                              <button
+                                className="btn btn-sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMedRunning(false);
+                                  setHabit(block, 'done');
+                                }}
+                              >
+                                Mark Done
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* 15-Min Yoga + Mental Health Flow */}
+                          <div
+                            className="col"
+                            style={{
+                              gap: 6,
+                              background: 'var(--surface-2)',
+                              border: '1px solid var(--border)',
+                              borderRadius: 12,
+                              padding: '10px 12px',
+                            }}
+                          >
+                            <div className="row between small">
+                              <strong>15-Min Yoga &amp; Calm Flow</strong>
+                              <a
+                                href="https://www.youtube.com/results?search_query=10+minute+morning+yoga+surya+namaskar+beginners"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-sm"
+                                style={{ textDecoration: 'none', padding: '3px 7px', fontSize: 11 }}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <Video size={12} /> Guided Video
+                              </a>
+                            </div>
+                            {yogaSteps.map((y, idx) => (
+                              <div key={y.name} className="small">
+                                <strong>{idx + 1}. {y.name}</strong>{' '}
+                                <span className="muted">— {y.cue}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()
+                  ) : block.kind === 'reading' ? (
+                    (() => {
+                      const loggedRead = state.readingLogs?.[todayKey];
+                      return (
+                        <div
+                          className="col"
+                          style={{
+                            gap: 8,
+                            background: 'var(--surface-2)',
+                            border: '1px solid var(--border)',
+                            borderRadius: 12,
+                            padding: '10px 12px',
+                          }}
+                        >
+                          <div className="row between small">
+                            <strong style={{ color: 'var(--orange)' }}>Bedtime Reading (Screen-Free)</strong>
+                            <span className="muted">
+                              {loggedRead ? `Logged ${loggedRead.minutes} min` : 'Target 15–20 min'}
+                            </span>
+                          </div>
+                          <input
+                            className="input"
+                            style={{ padding: '7px 10px', fontSize: 12.5 }}
+                            placeholder="Current book (e.g. Atomic Habits, Psychology of Money)"
+                            value={state.currentBook ?? ''}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) =>
+                              updateState((prev) => ({ ...prev, currentBook: e.target.value }))
+                            }
+                          />
+                          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                            {[10, 15, 20, 30].map((mins) => (
+                              <button
+                                key={mins}
+                                className={`chip ${loggedRead?.minutes === mins ? 'active' : ''}`}
+                                style={{ padding: '5px 10px', fontSize: 12 }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  updateState((prev) => ({
+                                    ...prev,
+                                    readingLogs: {
+                                      ...(prev.readingLogs ?? {}),
+                                      [todayKey]: { minutes: mins, book: prev.currentBook || 'Book' },
+                                    },
+                                    habitLogs: {
+                                      ...prev.habitLogs,
+                                      [`${block.id}|${todayKey}`]: {
+                                        habitID: block.id,
+                                        dateKey: todayKey,
+                                        status: 'done',
+                                        updatedAt: new Date().toISOString(),
+                                      },
+                                    },
+                                  }));
+                                }}
+                              >
+                                Read {mins} min
+                              </button>
+                            ))}
+                          </div>
+                          <div className="small muted">
+                            Tip: Switch to a paper book or warm-light Kindle — reading 15 min before sleep lowers heart rate and helps you fall asleep faster than phone scrolling.
+                          </div>
                         </div>
                       );
                     })()

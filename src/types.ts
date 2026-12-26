@@ -27,6 +27,8 @@ export type HabitKind =
   | 'steps'
   | 'curfew'
   | 'guardrail'
+  | 'mindfulness'
+  | 'reading'
   | 'custom';
 
 export type DrinkType =
@@ -215,6 +217,8 @@ export interface AppState {
   mealPlan: MealPlanDay[];
   mealLogs: Record<string, MealLogEntry[]>; // key: dateKey
   dailyCheckIns: Record<string, DailyCheckIn>; // key: dateKey
+  currentBook: string;
+  readingLogs: Record<string, { minutes: number; book: string }>; // key: dateKey
   lastBackupAt?: string; // ISO
   backupDismissedUntil?: string; // YYYY-MM-DD
   wearables: WearableMetric[];

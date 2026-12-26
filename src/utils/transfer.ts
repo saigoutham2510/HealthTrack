@@ -31,10 +31,23 @@ export function loadState(): AppState {
       habits.sort((a, b) => a.startMinutes - b.startMinutes);
     }
 
+    // Automatic migration to v6: add Yoga & Meditation + Read a Book Before Sleep blocks
+    if ((parsed.version ?? 1) < 6) {
+      const wellnessBlocks = defaultHabits().filter(
+        (h) => h.id === 'habit-yoga-meditation' || h.id === 'habit-reading'
+      );
+      for (const wb of wellnessBlocks) {
+        if (!habits.some((h) => h.id === wb.id)) {
+          habits.push(wb);
+        }
+      }
+      habits.sort((a, b) => a.startMinutes - b.startMinutes);
+    }
+
     const migrated: AppState = {
       ...base,
       ...parsed,
-      version: 5,
+      version: 6,
       waterGoalML,
       profile: { ...base.profile, ...(parsed.profile ?? {}) },
       habits,
@@ -53,11 +66,13 @@ export function loadState(): AppState {
       mealPlan: parsed.mealPlan ?? [],
       mealLogs: parsed.mealLogs ?? {},
       dailyCheckIns: parsed.dailyCheckIns ?? {},
+      currentBook: parsed.currentBook ?? '',
+      readingLogs: parsed.readingLogs ?? {},
       lastBackupAt: parsed.lastBackupAt,
       backupDismissedUntil: parsed.backupDismissedUntil,
       wearables: parsed.wearables ?? [],
     };
-    if ((parsed.version ?? 1) < 5) saveState(migrated);
+    if ((parsed.version ?? 1) < 6) saveState(migrated);
     return migrated;
   } catch {
     return createInitialState();
