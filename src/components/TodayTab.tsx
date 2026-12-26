@@ -412,13 +412,13 @@ export function TodayTab({ state, updateState }: Props) {
                       const isBreakfast = lower.includes('breakfast');
                       const isDinner = lower.includes('dinner');
                       const carbNote = isBreakfast
-                        ? '1–2 dry phulkas, ½ cup oats, or 2 ragi dosas'
+                        ? '2 ragi dosas, 2 pesarattus, 2 idlis, or ½ cup oats upma'
                         : isDinner
-                          ? '0–1 phulka or ½ cup rice (keep evening carbs lighter)'
-                          : '1–2 dry phulkas or ½ cup cooked rice / ¾ cup dal';
+                          ? '½ cup matta/brown rice or sambar/rasam only (keep dinner carbs light)'
+                          : '½ cup cooked matta/brown rice + 1 cup sambar or rasam';
                       const proteinNote = isBreakfast
-                        ? '30–35 g: 2–3 whole eggs + 2–3 whites (or moong chilla + whites)'
-                        : '40–50 g: 180–220 g chicken breast/tandoori, fish, or egg curry';
+                        ? '30–35 g: Egg podimas (2 whole + 3 whites) or pesarattu + egg whites'
+                        : '40–50 g: 200 g Chettinad pepper chicken, Kodi Vepudu, fish pollichathu, or muttai roast';
                       return (
                         <div className="col" style={{ gap: 8 }}>
                           <div
@@ -432,12 +432,12 @@ export function TodayTab({ state, updateState }: Props) {
                             }}
                           >
                             <div className="row between small">
-                              <strong style={{ color: 'var(--accent)' }}>Plate Ratio (Fat-Loss + Muscle)</strong>
+                              <strong style={{ color: 'var(--accent)' }}>South Indian Plate Ratio</strong>
                               <span className="muted">P 35% · C 40% · F 25%</span>
                             </div>
                             <PlateVisual compact />
                             <div className="small">
-                              <strong style={{ color: 'var(--green)' }}>½ Plate (50%) Veggies:</strong> Palak, bhindi, kachumber salad, broccoli, cucumber raita
+                              <strong style={{ color: 'var(--green)' }}>½ Plate (50%) Veggies:</strong> Keerai/vendakkai poriyal, cabbage thoran, kosambari, cucumber pachadi
                             </div>
                             <div className="small">
                               <strong style={{ color: 'var(--accent)' }}>⅓ Plate (30%) Protein:</strong> {proteinNote}
@@ -446,7 +446,7 @@ export function TodayTab({ state, updateState }: Props) {
                               <strong style={{ color: 'var(--orange)' }}>⅙ Plate (15%) Carbs:</strong> {carbNote}
                             </div>
                             <div className="small">
-                              <strong style={{ color: 'var(--purple)' }}>Thumb (5%) Fats:</strong> 1–2 tsp measured oil/ghee (no cream/deep-fry)
+                              <strong style={{ color: 'var(--purple)' }}>Thumb (5%) Fats:</strong> 1–2 tsp measured gingelly / coconut / groundnut oil
                             </div>
                           </div>
                         </div>

@@ -124,7 +124,7 @@ export function RecipesTab({ state, updateState }: Props) {
       {/* Visual Plate Ratio & Macro Split */}
       <div className="card col" style={{ gap: 8 }}>
         <div className="row between">
-          <h2 style={{ margin: 0 }}>Plate Ratio &amp; Macros</h2>
+          <h2 style={{ margin: 0 }}>South Indian Plate Ratio</h2>
           <span className="small" style={{ color: 'var(--accent)', fontWeight: 700 }}>
             P 35% · C 40% · F 25%
           </span>
@@ -132,16 +132,16 @@ export function RecipesTab({ state, updateState }: Props) {
         <PlateVisual />
         <div className="grid-2 small">
           <div>
-            <strong style={{ color: 'var(--green)' }}>50% Veggies:</strong> Salad, palak, bhindi, raita
+            <strong style={{ color: 'var(--green)' }}>50% Veggies:</strong> Keerai/vendakkai poriyal, thoran, kosambari, pachadi
           </div>
           <div>
-            <strong style={{ color: 'var(--accent)' }}>30% Protein:</strong> 180–220g chicken/fish or eggs
+            <strong style={{ color: 'var(--accent)' }}>30% Protein:</strong> Pepper chicken, Kodi Vepudu, grilled fish, egg podimas
           </div>
           <div>
-            <strong style={{ color: 'var(--orange)' }}>15% Carbs:</strong> 1–2 dry phulkas or ½ cup rice
+            <strong style={{ color: 'var(--orange)' }}>15% Carbs:</strong> ½ cup matta/brown rice, 2 ragi dosas/pesarattu, sambar
           </div>
           <div>
-            <strong style={{ color: 'var(--purple)' }}>5% Fat:</strong> 1–2 tsp measured oil/ghee
+            <strong style={{ color: 'var(--purple)' }}>5% Fat:</strong> 1–2 tsp measured gingelly / coconut / groundnut oil
           </div>
         </div>
       </div>
