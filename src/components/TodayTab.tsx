@@ -1091,10 +1091,6 @@ export function TodayTab({ state, updateState }: Props) {
             </div>
 
             {/* Default BMI band list — tap a band to snap the marker to its mid-weight */}
-            <div className="row between small muted" style={{ marginBottom: 6 }}>
-              <span>Drag the dot across the bands — see where you land:</span>
-              <span className="muted" style={{ fontSize: 10 }}>{bmiDragging ? 'Moving…' : 'Tap a band to jump to its mid-weight'}</span>
-            </div>
             <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
               {BMI_BANDS.map((band) => {
                 const hM2 = state.profile.heightCm / 100;
@@ -1210,20 +1206,31 @@ export function TodayTab({ state, updateState }: Props) {
                         position: 'absolute',
                         left: 0,
                         right: 0,
-                        bottom: 10,
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        padding: '0 10px',
+                        bottom: 8,
+                        padding: '0 12px',
                       }}
                     >
-                      {BMI_BANDS.map((band) => {
+                      {BMI_BANDS.map((band, i) => {
                         const loPct = p(band.lo);
                         const hiPct = p(band.hi);
                         const mid = (loPct + hiPct) / 2;
+                        // Keep labels inside the track on narrow screens (iPhone)
+                        const left = Math.min(94, Math.max(6, mid));
+                        const isFirst = i === 0;
+                        const isLast = i === BMI_BANDS.length - 1;
                         return (
                           <span
                             key={band.label}
-                            style={{ position: 'absolute', left: `${mid}%`, transform: 'translateX(-50%)', fontSize: 9, color: 'var(--muted)' }}
+                            style={{
+                              position: 'absolute',
+                              left: `${left}%`,
+                              transform: isFirst ? 'translateX(0)' : isLast ? 'translateX(-100%)' : 'translateX(-50%)',
+                              fontSize: 9,
+                              fontWeight: 600,
+                              color: band.color,
+                              textShadow: '0 1px 2px rgba(255,255,255,0.6)',
+                              whiteSpace: 'nowrap',
+                            }}
                           >
                             {band.label}
                           </span>
