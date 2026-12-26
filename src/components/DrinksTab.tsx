@@ -1,5 +1,17 @@
 import { useState } from 'react';
-import { Plus, Minus, Trash2, Shield, AlertTriangle, X, CheckCircle2, Circle } from 'lucide-react';
+import {
+  Plus,
+  Minus,
+  Trash2,
+  Shield,
+  AlertTriangle,
+  X,
+  CheckCircle2,
+  Circle,
+  ChevronLeft,
+  ChevronRight,
+  Calendar,
+} from 'lucide-react';
 import type { AppState, DrinkType } from '../types';
 import { DRINK_META, WATER_SCHEDULE_4L, activeTimeZone, dateKeyFor } from '../data/seed';
 import { alcoholFreeStreak, lastNDays } from '../utils/analytics';
@@ -14,6 +26,8 @@ const DRINK_TYPES = Object.keys(DRINK_META) as DrinkType[];
 export function DrinksTab({ state, updateState }: Props) {
   const [showAdd, setShowAdd] = useState(false);
   const [quickQty, setQuickQty] = useState(1);
+  const [calMonthOffset, setCalMonthOffset] = useState(0);
+  const [selectedCalDay, setSelectedCalDay] = useState<string | null>(null);
   const [type, setType] = useState<DrinkType>('water');
   const [count, setCount] = useState(1);
   const [volumeML, setVolumeML] = useState(500);
@@ -170,7 +184,7 @@ export function DrinksTab({ state, updateState }: Props) {
         </div>
         {alcoholToday ? (
           <div className="row small" style={{ color: 'var(--red)' }}>
-            <AlertTriangle size={15} /> Alcohol logged today — back on track tomorrow.
+            <AlertTriangle size={15} /> Alcohol logged today — counter reset to 0, fresh streak starts tomorrow.
           </div>
         ) : (
           <div className="row small muted">
@@ -178,6 +192,243 @@ export function DrinksTab({ state, updateState }: Props) {
           </div>
         )}
       </div>
+
+      {/* No-Alcohol Day Counter & Calendar */}
+      {(() => {
+        const now = new Date();
+        const viewDate = new Date(now.getFullYear(), now.getMonth() + calMonthOffset, 1);
+        const year = viewDate.getFullYear();
+        const month = viewDate.getMonth();
+        const monthLabel = viewDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+        const firstDow = new Date(year, month, 1).getDay(); // 0=Sun..6=Sat
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        const alcByDay = new Map<string, { count: number; kcal: number; labels: string[] }>();
+        for (const d of state.drinks) {
+          if (!d.isAlcohol || d.count <= 0) continue;
+          const k = dateKeyFor(new Date(d.date), tz);
+          const cur = alcByDay.get(k) ?? { count: 0, kcal: 0, labels: [] };
+          cur.count += d.count;
+          cur.kcal += d.kcal * d.count;
+          cur.labels.push(`${d.count}× ${DRINK_META[d.type].label}`);
+          alcByDay.set(k, cur);
+        }
+
+        const startKey = state.profile.startDate;
+        const cells: (null | { day: number; key: string; status: 'free' | 'alcohol' | 'future' | 'before' })[] = [];
+        for (let i = 0; i < firstDow; i++) cells.push(null);
+        for (let day = 1; day <= daysInMonth; day++) {
+          const d = new Date(year, month, day, 12, 0, 0);
+          const key = dateKeyFor(d, tz);
+          const status =
+            key > todayKey
+              ? 'future'
+              : alcByDay.has(key)
+                ? 'alcohol'
+                : key < startKey
+                  ? 'before'
+                  : 'free';
+          cells.push({ day, key, status });
+        }
+
+        const freeInMonth = cells.filter((c) => c && c.status === 'free').length;
+        const alcInMonth = cells.filter((c) => c && c.status === 'alcohol').length;
+        const selInfo = selectedCalDay ? alcByDay.get(selectedCalDay) : undefined;
+
+        const logAlcoholOnDay = (dayKey: string) => {
+          const ts = dayKey === todayKey ? new Date().toISOString() : new Date(`${dayKey}T20:00:00`).toISOString();
+          const meta = DRINK_META.beer;
+          updateState((prev) => ({
+            ...prev,
+            drinks: [
+              {
+                id: `dr-alc-${Date.now()}`,
+                date: ts,
+                type: 'beer',
+                count: 1,
+                volumeML: meta.defaultVolumeML,
+                kcal: meta.defaultKcal,
+                isAlcohol: true,
+                note: 'Logged from calendar',
+              },
+              ...prev.drinks,
+            ],
+          }));
+        };
+
+        const clearAlcoholOnDay = (dayKey: string) => {
+          updateState((prev) => ({
+            ...prev,
+            drinks: prev.drinks.filter((d) => !(d.isAlcohol && dateKeyFor(new Date(d.date), tz) === dayKey)),
+          }));
+        };
+
+        return (
+          <div className="card col" style={{ gap: 10 }}>
+            <div className="row between" style={{ gap: 8 }}>
+              <div className="row" style={{ gap: 7 }}>
+                <Calendar size={17} color={alcoholToday ? 'var(--red)' : 'var(--green)'} />
+                <div className="col" style={{ gap: 1 }}>
+                  <strong style={{ fontSize: 15 }}>No-Alcohol Calendar</strong>
+                  <span className="small muted">Logging alcohol auto-resets counter to 0</span>
+                </div>
+              </div>
+              <div
+                className="col"
+                style={{
+                  alignItems: 'flex-end',
+                  background: alcoholToday ? 'var(--red-soft)' : 'var(--green-soft)',
+                  padding: '5px 10px',
+                  borderRadius: 10,
+                }}
+              >
+                <strong style={{ fontSize: 16, color: alcoholToday ? 'var(--red)' : 'var(--green)' }}>
+                  {streak.current} {streak.current === 1 ? 'Day' : 'Days'}
+                </strong>
+                <span style={{ fontSize: 10.5, color: 'var(--muted)', fontWeight: 600 }}>Best {streak.longest}d</span>
+              </div>
+            </div>
+
+            {/* Month switcher */}
+            <div className="row between" style={{ padding: '2px 0' }}>
+              <button
+                className="btn btn-sm"
+                style={{ padding: '4px 8px' }}
+                onClick={() => setCalMonthOffset((m) => m - 1)}
+                aria-label="Previous month"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <div className="col" style={{ alignItems: 'center', gap: 1 }}>
+                <strong style={{ fontSize: 13.5 }}>{monthLabel}</strong>
+                <span className="small muted" style={{ fontSize: 11 }}>
+                  {freeInMonth} alcohol-free · {alcInMonth} logged
+                </span>
+              </div>
+              <button
+                className="btn btn-sm"
+                style={{ padding: '4px 8px' }}
+                disabled={calMonthOffset >= 0}
+                onClick={() => setCalMonthOffset((m) => Math.min(0, m + 1))}
+                aria-label="Next month"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+
+            {/* Weekday header */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, textAlign: 'center' }}>
+              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((w, i) => (
+                <span key={i} style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>
+                  {w}
+                </span>
+              ))}
+              {cells.map((c, idx) => {
+                if (!c) return <div key={`empty-${idx}`} />;
+                const isTodayCell = c.key === todayKey;
+                const isSel = selectedCalDay === c.key;
+                const bg =
+                  c.status === 'free'
+                    ? 'var(--green-soft)'
+                    : c.status === 'alcohol'
+                      ? 'var(--red-soft)'
+                      : 'var(--surface-2)';
+                const color =
+                  c.status === 'free'
+                    ? 'var(--green)'
+                    : c.status === 'alcohol'
+                      ? 'var(--red)'
+                      : 'var(--muted)';
+                return (
+                  <button
+                    key={c.key}
+                    disabled={c.status === 'future'}
+                    onClick={() => setSelectedCalDay(isSel ? null : c.key)}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 1,
+                      padding: '6px 2px',
+                      borderRadius: 9,
+                      background: bg,
+                      color,
+                      border: isSel
+                        ? '1.5px solid var(--text)'
+                        : isTodayCell
+                          ? '1.5px solid var(--accent)'
+                          : '1px solid var(--border)',
+                      opacity: c.status === 'future' || c.status === 'before' ? 0.45 : 1,
+                      cursor: c.status === 'future' ? 'default' : 'pointer',
+                      fontWeight: 700,
+                      fontSize: 12,
+                    }}
+                  >
+                    <span>{c.day}</span>
+                    <span style={{ fontSize: 9, lineHeight: 1 }}>
+                      {c.status === 'free' ? '✓' : c.status === 'alcohol' ? '✕' : '·'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Selected day action bar */}
+            {selectedCalDay && (
+              <div
+                className="row between small"
+                style={{
+                  gap: 8,
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--border)',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div className="col" style={{ gap: 1 }}>
+                  <strong>
+                    {new Date(`${selectedCalDay}T12:00:00`).toLocaleDateString(undefined, {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                    })}
+                  </strong>
+                  <span className="muted" style={{ fontSize: 11.5 }}>
+                    {selInfo
+                      ? `${selInfo.labels.join(', ')} (${selInfo.kcal} kcal) — Streak reset`
+                      : 'Alcohol-free day ✓'}
+                  </span>
+                </div>
+                {selInfo ? (
+                  <button
+                    className="btn btn-sm"
+                    style={{ padding: '5px 9px', fontSize: 11.5 }}
+                    onClick={() => clearAlcoholOnDay(selectedCalDay)}
+                  >
+                    Clear Alcohol
+                  </button>
+                ) : (
+                  <button
+                    className="btn btn-sm btn-danger"
+                    style={{ padding: '5px 9px', fontSize: 11.5 }}
+                    onClick={() => logAlcoholOnDay(selectedCalDay)}
+                  >
+                    Log Alcohol (Reset)
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="row small muted" style={{ gap: 12, fontSize: 11 }}>
+              <span style={{ color: 'var(--green)', fontWeight: 600 }}>✓ Alcohol-free</span>
+              <span style={{ color: 'var(--red)', fontWeight: 600 }}>✕ Alcohol logged (reset)</span>
+              <span>Tap any day to view/edit</span>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 4L Hydration Schedule */}
       <div className="card col" style={{ gap: 6 }}>
