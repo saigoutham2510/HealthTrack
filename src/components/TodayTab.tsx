@@ -83,6 +83,16 @@ interface Props {
   updateState: (fn: (prev: AppState) => AppState) => void;
 }
 
+/** BMI bands used by the interactive range chart (shared by the top band list and the SVG). */
+const BMI_BANDS: { label: string; lo: number; hi: number; soft: string; color: string }[] = [
+  { label: 'Underweight', lo: 14, hi: 18.5, soft: 'var(--blue-soft)', color: 'var(--blue)' },
+  { label: 'Normal', lo: 18.5, hi: 24.9, soft: 'var(--green-soft)', color: 'var(--green)' },
+  { label: 'Overweight', lo: 24.9, hi: 29.9, soft: 'var(--orange-soft)', color: 'var(--orange)' },
+  { label: 'Obesity I', lo: 29.9, hi: 34.9, soft: 'var(--red-soft)', color: 'var(--red)' },
+  { label: 'Obesity II', lo: 34.9, hi: 39.9, soft: 'var(--red-soft)', color: 'var(--red)' },
+  { label: 'Obesity III', lo: 39.9, hi: 46, soft: 'var(--red-soft)', color: 'var(--red)' },
+];
+
 export function TodayTab({ state, updateState }: Props) {
   const [dayOffset, setDayOffset] = useState(0);
   const [weightInput, setWeightInput] = useState('');
@@ -91,6 +101,7 @@ export function TodayTab({ state, updateState }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [checklistFilter, setChecklistFilter] = useState<'all' | 'pending' | 'done'>('all');
   const [activeGraph, setActiveGraph] = useState<'bmi' | 'weight' | null>(null);
+  const [paceChoice, setPaceChoice] = useState<'mid' | 'fast' | 'slow' | 'none'>('mid');
   const [customMealTitle, setCustomMealTitle] = useState('');
   const [customMealProtein, setCustomMealProtein] = useState('');
   const [customMealKcal, setCustomMealKcal] = useState('');
@@ -185,6 +196,35 @@ export function TodayTab({ state, updateState }: Props) {
   const bmi = latest ? calcBMI(latest.weightKg, state.profile.heightCm) : null;
   const toTarget = latest ? Math.max(latest.weightKg - state.profile.targetWeightKg, 0) : 0;
   const milestone = latest && bmi !== null ? bmiNextMilestone(latest.weightKg, state.profile.heightCm) : null;
+
+  // Interactive BMI range chart state (draggable weight marker)
+  const bmiContainerRef = useRef<HTMLDivElement>(null);
+  const [bmiDragKg, setBmiDragKg] = useState(() => latest?.weightKg ?? 0);
+  const [bmiDragging, setBmiDragging] = useState(false);
+
+  const startBmiDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    setBmiDragging(true);
+    window.addEventListener('pointermove', onBmiMove);
+    window.addEventListener('pointerup', onBmiUp);
+  };
+
+  const onBmiMove = (e: PointerEvent) => {
+    if (!bmiDragging || !bmiContainerRef.current) return;
+    const rect = bmiContainerRef.current.getBoundingClientRect();
+    const hM = state.profile.heightCm / 100;
+    const minW = 14 * hM * hM;
+    const maxW = 46 * hM * hM;
+    const span = maxW - minW;
+    const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    setBmiDragKg(minW + frac * span);
+  };
+
+  const onBmiUp = () => {
+    setBmiDragging(false);
+    window.removeEventListener('pointermove', onBmiMove);
+    window.removeEventListener('pointerup', onBmiUp);
+  };
 
   // Protein & Meal logs for selected date (calculated dynamically from latest weight)
   const allRecipes = [...RECIPES, ...state.customRecipes];
@@ -1026,7 +1066,7 @@ export function TodayTab({ state, updateState }: Props) {
           </div>
         </div>
 
-        {/* BMI Range Chart — click Live BMI tile to toggle */}
+        {/* Interactive BMI Range Chart — drag the marker (or tap a band) to see where you land */}
         {activeGraph === 'bmi' && latest && bmi !== null && state.profile.heightCm > 0 && (
           <div className="card col" style={{ gap: 10, marginTop: 12 }}>
             <div className="row between">
@@ -1039,40 +1079,53 @@ export function TodayTab({ state, updateState }: Props) {
                 ? `Next: ${milestone.targetCategory} @ ${formatWeight(milestone.targetKg, state.weightUnit)}`
                 : 'In healthy range'}
             </div>
-            <div style={{ height: 220, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)' }}>
+
+            {/* Default BMI band list — tap a band to snap the marker to its mid-weight */}
+            {(() => {
+              const hM2 = state.profile.heightCm / 100;
+              return (
+                <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                  {BMI_BANDS.map((band) => {
+                    const loW = toDisplayWeight(band.lo * hM2 * hM2, state.weightUnit);
+                const hiW = toDisplayWeight(band.hi * hM2 * hM2, state.weightUnit);
+                return (
+                  <button
+                    key={band.label}
+                    className="chip"
+                    style={{ fontSize: 11, padding: '5px 10px' }}
+                    onClick={() => setBmiDragKg(((band.lo + band.hi) / 2) * hM2 * hM2)}
+                  >
+                    {band.label} {`(${loW.toFixed(0)}–${hiW.toFixed(0)} ${state.weightUnit})`}
+                  </button>
+                );
+              })}
+                </div>
+              );
+            })()}
+
+            <div
+              ref={bmiContainerRef}
+              style={{ height: 220, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)' }}
+              onPointerDown={startBmiDrag}
+            >
               {(() => {
                 const hM = state.profile.heightCm / 100;
-                const w = latest.weightKg;
-                const b = bmi!;
+                const w = bmiDragKg;
+                const b = calcBMI(w, state.profile.heightCm);
                 const bmiMin = 14;
                 const bmiMax = 46;
                 const minW = bmiMin * hM * hM;
                 const maxW = bmiMax * hM * hM;
                 const span = maxW - minW;
                 const x = (kg: number) => ((kg - minW) / span) * 100;
+                const cx = Math.min(100, Math.max(0, x(w)));
+                const cy = b !== null ? 170 - ((b - bmiMin) / (bmiMax - bmiMin)) * 150 : 170;
 
-                const bands: [number, number, string, string][] = [
-                  [bmiMin, 18.5, 'Underweight', 'var(--blue-soft)'],
-                  [18.5, 24.9, 'Normal', 'var(--green-soft)'],
-                  [24.9, 29.9, 'Overweight', 'var(--orange-soft)'],
-                  [29.9, 34.9, 'Obesity I', 'var(--red-soft)'],
-                  [34.9, 39.9, 'Obesity II', 'var(--red-soft)'],
-                  [39.9, bmiMax, 'Obesity III', 'var(--red-soft)'],
-                ];
+                const bands = BMI_BANDS.map(({ lo, hi, label, soft }) => [lo, hi, label, soft] as const);
 
-                const cx = x(w);
                 return (
                   <svg width="100%" height="180" viewBox="0 0 100 180" style={{ display: 'block' }}>
-                    <defs>
-                      {bands.map(([, , , color], i) => (
-                        <linearGradient key={`g${i}`} id={`g${i}`} x1="0" x2="0" y1="0" y2="1">
-                          <stop offset="0%" stopColor={color} stopOpacity={0.35} />
-                          <stop offset="100%" stopColor={color} stopOpacity={0.12} />
-                        </linearGradient>
-                      ))}
-                    </defs>
-                    {/* Band rects (y inverted: higher BMI = lower on chart) */}
-                    {bands.map(([lo, hi, label], i) => {
+                    {bands.map(([lo, hi, label, color]) => {
                       const yTop = 170 - ((hi - bmiMin) / (bmiMax - bmiMin)) * 150;
                       const yBot = 170 - ((lo - bmiMin) / (bmiMax - bmiMin)) * 150;
                       return (
@@ -1082,32 +1135,35 @@ export function TodayTab({ state, updateState }: Props) {
                           y={yTop}
                           width={100}
                           height={yBot - yTop}
-                          fill={`url(#g${i})`}
+                          fill={color}
+                          fillOpacity={0.14}
                         />
                       );
                     })}
-                    {/* Axis ticks */}
+                    {/* Axis ticks at BMI boundaries */}
                     {[18.5, 24.9, 29.9, 34.9, 39.9].map((bmiTick) => {
                       const kg = bmiTick * hM * hM;
                       const px = x(kg);
                       return (
                         <g key={bmiTick}>
                           <line x1={px} y1={170} x2={px} y2={176} stroke="var(--border)" strokeWidth={1} />
-                          <text
-                            x={px}
-                            y={162}
-                            textAnchor="middle"
-                            fill="var(--muted)"
-                            fontSize={9}
-                          >
+                          <text x={px} y={162} textAnchor="middle" fill="var(--muted)" fontSize={9}>
                             {toDisplayWeight(kg, state.weightUnit).toFixed(0)}
                           </text>
                         </g>
                       );
                     })}
-                    {/* Current weight marker */}
+                    {/* Draggable weight marker */}
                     <line x1={cx} y1={10} x2={cx} y2={180} stroke="var(--accent)" strokeWidth={3} strokeDasharray="6 4" />
-                    <circle cx={cx} cy={170 - ((b - bmiMin) / (bmiMax - bmiMin)) * 150} r={6} fill="var(--accent)" stroke="white" strokeWidth={2} />
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={6}
+                      fill="var(--accent)"
+                      stroke="white"
+                      strokeWidth={2}
+                      style={{ cursor: bmiDragging ? 'grabbing' : 'grab' }}
+                    />
                     <text
                       x={cx}
                       y={22}
@@ -1116,7 +1172,7 @@ export function TodayTab({ state, updateState }: Props) {
                       fontSize={11}
                       fontWeight={800}
                     >
-                      {w.toFixed(1)} {state.weightUnit} · BMI {b.toFixed(1)}
+                      {w.toFixed(1)} {state.weightUnit} · BMI {b?.toFixed(1) ?? '—'}
                     </text>
                     {/* Band labels on right edge */}
                     {bands.map(([lo, hi, label]) => {
@@ -1138,6 +1194,16 @@ export function TodayTab({ state, updateState }: Props) {
                 );
               })()}
             </div>
+
+            <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+              <span>
+                Moving weight: {formatWeight(bmiDragKg, state.weightUnit)} → BMI{' '}
+                <strong>{calcBMI(bmiDragKg, state.profile.heightCm)?.toFixed(1) ?? '—'}</strong>
+              </span>
+              <span>
+                {bmiDragKg > latest.weightKg ? '+' : ''}{(bmiDragKg - latest.weightKg).toFixed(1)} vs current
+              </span>
+            </div>
           </div>
         )}
 
@@ -1148,49 +1214,146 @@ export function TodayTab({ state, updateState }: Props) {
               <h2 style={{ margin: 0, fontSize: 15 }}>Weight Progress</h2>
               <button className="btn btn-sm" onClick={() => setActiveGraph(null)}>Close</button>
             </div>
-            <div style={{ height: 200, width: '100%', borderRadius: 10, border: '1px solid var(--border)', overflow: 'hidden', position: 'relative' }}>
+            <div className="segmented" style={{ width: 250, marginBottom: 8 }}>
+              {(['mid', 'fast', 'slow', 'none'] as const).map((k) => (
+                <button
+                  key={k}
+                  className={paceChoice === k ? 'active' : ''}
+                  onClick={() => setPaceChoice(k)}
+                >
+                  {k === 'none' ? 'Off' : k[0].toUpperCase() + k.slice(1) + ' pace'}
+                </button>
+              ))}
+            </div>
+            <div style={{ height: 220, width: '100%', borderRadius: 10, border: '1px solid var(--border)', overflow: 'hidden', position: 'relative' }}>
               {(() => {
-                const pts = sortedWeights.slice(-14);
+                const pts = sortedWeights;
+                const n = pts.length;
                 const kgVals = pts.map((p) => p.weightKg);
-                const minKg = Math.min(...kgVals) - 1;
+                const targetKg = state.profile.targetWeightKg;
+                const minKg = Math.min(...kgVals, targetKg) - 1;
                 const maxKg = Math.max(...kgVals) + 1;
-                const kSpan = maxKg - minKg;
-                const x = (i: number) => (i / Math.max(pts.length - 1, 1)) * 100;
-                const y = (kg: number) => 160 - ((kg - minKg) / kSpan) * 140;
+                const kSpan = Math.max(maxKg - minKg, 1);
 
-                const line = pts
-                  .map((_, i) => `${x(i)},${y(kgVals[i])}`)
+                const firstTs = new Date(pts[0].date).getTime();
+                const lastTs = new Date(pts[n - 1].date).getTime();
+                const spanDays = Math.max((lastTs - firstTs) / 86400_000, 1);
+                const showEndTs = lastTs + 7 * 86400_000;
+                const spanTs = Math.max(showEndTs - firstTs, 86400_000);
+                const xForTs = (ts: number) => ((ts - firstTs) / spanTs) * 100;
+                const yFor = (kg: number) => 160 - ((kg - minKg) / kSpan) * 140;
+
+                // Pick a tick label format based on the overall time span (days → years)
+                const firstYear = new Date(firstTs).getFullYear();
+                const fmtTick = (ts: number) => {
+                  const d = new Date(ts);
+                  if (spanDays < 60) return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+                  if (spanDays < 730) {
+                    return d.getFullYear() !== firstYear
+                      ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+                      : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+                  }
+                  return d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+                };
+
+                // Evenly spaced time ticks across the span (not tied to point count)
+                const tickCount = 6;
+                const tickTss = Array.from({ length: tickCount }, (_, i) =>
+                  firstTs + (i / Math.max(tickCount - 1, 1)) * (lastTs - firstTs)
+                );
+
+                // Target pace line (chosen speed) from the first logged weight down toward the goal
+                const pacePerWeek =
+                  paceChoice === 'fast'
+                    ? state.profile.paceMaxKgPerWeek
+                    : paceChoice === 'slow'
+                      ? state.profile.paceMinKgPerWeek
+                      : (state.profile.paceMinKgPerWeek + state.profile.paceMaxKgPerWeek) / 2;
+                const pacePerDay = pacePerWeek / 7;
+                const paceStartKg = pts[0].weightKg;
+                let paceLine = null;
+                if (paceChoice !== 'none' && paceStartKg > targetKg && pacePerDay > 0) {
+                  const daysToTarget = (paceStartKg - targetKg) / pacePerDay;
+                  const paceEndTs = Math.min(firstTs + daysToTarget * 86400_000, showEndTs);
+                  const paceEndKg = Math.max(targetKg, paceStartKg - pacePerDay * (paceEndTs - firstTs) / 86400_000);
+                  paceLine = (
+                    <line
+                      x1={xForTs(firstTs)}
+                      y1={yFor(paceStartKg)}
+                      x2={xForTs(paceEndTs)}
+                      y2={yFor(paceEndKg)}
+                      stroke="var(--green)"
+                      strokeWidth={2}
+                      strokeDasharray="5 4"
+                      opacity="0.85"
+                    />
+                  );
+                }
+
+                const dailyPath = pts
+                  .map((p) => `${xForTs(new Date(p.date).getTime()).toFixed(1)},${yFor(p.weightKg).toFixed(1)}`)
                   .join(' ');
 
                 return (
                   <div style={{ padding: 12 }}>
-                    <svg width="100%" height="180" viewBox="0 0 100 180" style={{ display: 'block' }}>
-                      <polyline
-                        points={line}
-                        fill="none"
-                        stroke="var(--accent)"
-                        strokeWidth={3}
-                      />
-                      {pts.map((p, i) => (
+                    <svg width="100%" height="190" viewBox="0 0 100 190" style={{ display: 'block' }}>
+                      {paceLine}
+                      {/* Actual weight line */}
+                      <polyline points={dailyPath} fill="none" stroke="var(--accent)" strokeWidth={3} strokeLinecap="round" />
+                      {pts.map((p) => (
                         <circle
-                          key={i}
-                          cx={x(i)}
-                          cy={y(p.weightKg)}
+                          key={p.id}
+                          cx={xForTs(new Date(p.date).getTime())}
+                          cy={yFor(p.weightKg)}
                           r={3.5}
                           fill="var(--accent)"
                           stroke="white"
                           strokeWidth={2}
                         />
                       ))}
-                      <text x={0} y={15} fill="var(--muted)" fontSize={10}>{toDisplayWeight(maxKg, state.weightUnit).toFixed(0)}</text>
-                      <text x={0} y={175} fill="var(--muted)" fontSize={10}>{toDisplayWeight(minKg, state.weightUnit).toFixed(0)}</text>
+                      <text
+                        x={100}
+                        y={Math.min(178, Math.max(14, yFor(pts[n - 1].weightKg) - 10))}
+                        textAnchor="end"
+                        fontSize="9"
+                        fill="var(--accent)"
+                        fontWeight={800}
+                      >
+                        {toDisplayWeight(pts[n - 1].weightKg, state.weightUnit).toFixed(1)}
+                      </text>
+                      <text x={2} y={22} fill="var(--muted)" fontSize={9}>
+                        {toDisplayWeight(maxKg, state.weightUnit).toFixed(0)}
+                      </text>
+                      <text x={2} y={178} fill="var(--muted)" fontSize={9}>
+                        {toDisplayWeight(minKg, state.weightUnit).toFixed(0)}
+                      </text>
                     </svg>
-                    <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 6 }}>
-                      {pts.map((p) => (
-                        <span key={p.id} style={{ flex: 1, textAlign: 'center', fontSize: 9 }}>
-                          {new Date(p.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+
+                    <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 7, textAlign: 'center' }}>
+                      {tickTss.map((ts, i) => (
+                        <span key={i} style={{ flex: 1, fontSize: 9, textAlign: 'center' }}>
+                          {fmtTick(ts)}
                         </span>
                       ))}
+                    </div>
+
+                    <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 8, gap: 10 }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span style={{ display: 'inline-block', width: 10, height: 3, background: 'var(--accent)' }} />
+                        Actual weight
+                      </span>
+                      {paceChoice !== 'none' && (
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ display: 'inline-block', width: 12, height: 0, borderTop: '3px dashed var(--green)' }} />
+                          {paceChoice[0].toUpperCase() + paceChoice.slice(1)} pace
+                        </span>
+                      )}
+                      <span>
+                        Weekly change:{' '}
+                        <strong style={{ color: weeklyDelta !== null ? (weeklyDelta <= 0 ? 'var(--green)' : 'var(--red)') : undefined }}>
+                          {weeklyDelta !== null ? `${weeklyDelta >= 0 ? '+' : ''}${toDisplayWeight(weeklyDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}` : '—'}
+                        </strong>
+                      </span>
                     </div>
                   </div>
                 );
