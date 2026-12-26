@@ -31,7 +31,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Immutable Vite hashed assets & static icons: Cache-First (0ms instant load on iPhone)
+  // Vite hashed assets & static icons: truly immutable (filename contains hash)
+  // Cache-First is safe because deploys produce NEW filenames, never overwrite old ones
   const isImmutableAsset =
     url.pathname.includes('/assets/') ||
     /\.(png|jpg|jpeg|svg|webp|woff2?|ico)$/i.test(url.pathname);
@@ -53,19 +54,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML / manifest: Stale-While-Revalidate (instant open from cache, silent background update)
+  // HTML / manifest: Network-First — always fetch the latest from server.
+  // Falls back to cache only when offline. This ensures new deploys show up
+  // immediately instead of being stuck on a previously cached version.
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((res) => {
-          if (res.ok) {
-            const clone = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(event.request, clone));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+    fetch(event.request)
+      .then((res) => {
+        if (res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(event.request, clone));
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
