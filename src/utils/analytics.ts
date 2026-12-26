@@ -1,4 +1,4 @@
-import type { AppState, DrinkEntry, HabitBlock, HabitStatus, Sex, WeightEntry, WeightUnit } from '../types';
+import type { AppState, DrinkEntry, HabitBlock, HabitStatus, Sex, WeeklySnapshot, WeightEntry, WeightUnit } from '../types';
 import { activeTimeZone, dateKeyFor, daysAgoDate } from '../data/seed';
 
 export const LBS_PER_KG = 2.2046226218;
@@ -250,4 +250,90 @@ export function skincareStreak(state: AppState, period: 'AM' | 'PM', required: s
     else break;
   }
   return { current, longest };
+}
+
+/**
+ * Automatically builds & updates Mon–Sun weekly snapshots from startDate through the current week
+ * so every week is archived locally with zero manual saving.
+ */
+export function buildAutoWeeklySnapshots(state: AppState): WeeklySnapshot[] {
+  const tz = activeTimeZone(state.profile);
+  const now = new Date();
+  const todayNoon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+  const startRaw = new Date(`${state.profile.startDate}T12:00:00`);
+  const validStart = Number.isNaN(startRaw.getTime()) ? new Date(todayNoon.getTime() - 7 * 86400_000) : startRaw;
+
+  // Align start & end to Monday of each week
+  const toMonday = (d: Date) => {
+    const offset = (d.getDay() + 6) % 7;
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - offset, 12, 0, 0);
+  };
+
+  const firstMon = toMonday(validStart);
+  const currentMon = toMonday(todayNoon);
+  const maxWeeks = 26;
+  const minMon = new Date(currentMon.getFullYear(), currentMon.getMonth(), currentMon.getDate() - (maxWeeks - 1) * 7, 12, 0, 0);
+  const iterStart = firstMon < minMon ? minMon : firstMon;
+
+  const fmtShort = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const results: WeeklySnapshot[] = [];
+  let prevAvgWeight: number | undefined;
+
+  for (let mon = new Date(iterStart); mon <= currentMon; mon.setDate(mon.getDate() + 7)) {
+    const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6, 12, 0, 0);
+    const weekDates = Array.from({ length: 7 }, (_, i) =>
+      new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i, 12, 0, 0)
+    );
+    const elapsedDates = weekDates.filter((d) => d <= todayNoon);
+    const dayCount = Math.max(elapsedDates.length, 1);
+    const weekKeys = weekDates.map((d) => dateKeyFor(d, tz));
+    const weekKeySet = new Set(weekKeys);
+    const startKey = weekKeys[0];
+    const endKey = weekKeys[6];
+
+    const wkWeights = state.weights.filter((w) => weekKeySet.has(dateKeyFor(new Date(w.date), tz)));
+    const avgWeightKg = wkWeights.length
+      ? wkWeights.reduce((s, w) => s + w.weightKg, 0) / wkWeights.length
+      : undefined;
+    const weeklyDeltaKg =
+      avgWeightKg !== undefined && prevAvgWeight !== undefined ? avgWeightKg - prevAvgWeight : undefined;
+    if (avgWeightKg !== undefined) prevAvgWeight = avgWeightKg;
+
+    const adherencePct = Math.round(
+      (elapsedDates.reduce((s, d) => s + dayCompletion(state, d), 0) / dayCount) * 100
+    );
+    const wkWorkouts = state.workouts.filter((w) => weekKeySet.has(dateKeyFor(new Date(w.date), tz)));
+    const strengthWorkouts = wkWorkouts.filter((w) => w.dayType === 'strength').length;
+    const wkDrinks = state.drinks.filter((d) => weekKeySet.has(dateKeyFor(new Date(d.date), tz)));
+    const alcDays = new Set(wkDrinks.filter((d) => d.isAlcohol).map((d) => dateKeyFor(new Date(d.date), tz)));
+    const avgWaterML = Math.round(
+      wkDrinks
+        .filter((d) => d.type === 'water' || d.type === 'electrolytes')
+        .reduce((s, d) => s + d.volumeML * d.count, 0) / dayCount
+    );
+    const proteinDays = weekKeys
+      .map((k) => (state.mealLogs?.[k] ?? []).reduce((s, m) => s + m.proteinG, 0))
+      .filter((g) => g > 0);
+    const avgProteinG = proteinDays.length
+      ? Math.round(proteinDays.reduce((a, b) => a + b, 0) / proteinDays.length)
+      : undefined;
+
+    results.push({
+      id: `auto-wk-${startKey}`,
+      weekLabel: `${fmtShort(mon)} – ${fmtShort(sun)}, ${sun.getFullYear()}`,
+      startDateKey: startKey,
+      endDateKey: endKey,
+      savedAt: now.toISOString(),
+      avgWeightKg,
+      weeklyDeltaKg,
+      adherencePct,
+      workouts: wkWorkouts.length,
+      strengthWorkouts,
+      alcoholFreeDays: Math.max(0, dayCount - alcDays.size),
+      avgWaterML,
+      avgProteinG,
+    });
+  }
+
+  return results.reverse(); // Newest week first
 }

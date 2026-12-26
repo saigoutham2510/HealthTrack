@@ -11,7 +11,6 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
-  BookmarkPlus,
 } from 'lucide-react';
 import type { AppState } from '../types';
 import {
@@ -1063,8 +1062,6 @@ export function ProgressTab({ state, updateState }: Props) {
         const startDate = weekDates[0];
         const weekKeys = weekDates.map((d) => dateKeyFor(d, tz));
         const weekKeySet = new Set(weekKeys);
-        const startKey = weekKeys[0];
-        const endKey = weekKeys[6];
         const fmtShort = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
         const weekRangeLabel = `${fmtShort(startDate)} – ${fmtShort(endDate)}`;
 
@@ -1112,29 +1109,6 @@ export function ProgressTab({ state, updateState }: Props) {
         const selAvgProtein = selProteinDays.length
           ? Math.round(selProteinDays.reduce((a, b) => a + b, 0) / selProteinDays.length)
           : undefined;
-
-        const saveSnapshot = () => {
-          const snap = {
-            id: `wk-${startKey}-${endKey}`,
-            weekLabel: `${weekRangeLabel}, ${endDate.getFullYear()}`,
-            startDateKey: startKey,
-            endDateKey: endKey,
-            savedAt: new Date().toISOString(),
-            avgWeightKg: selAvgWeight,
-            weeklyDeltaKg: selDelta ?? undefined,
-            adherencePct: selAdherence,
-            workouts: selWorkouts.length,
-            strengthWorkouts: selStrength,
-            alcoholFreeDays: 7 - selAlcDays.size,
-            avgWaterML: selAvgWater,
-            avgProteinG: selAvgProtein,
-          };
-          updateState((prev) => ({
-            ...prev,
-            weeklySnapshots: [snap, ...(prev.weeklySnapshots ?? []).filter((s) => s.id !== snap.id)],
-          }));
-          setShareMsg(`Saved "${weekRangeLabel}" to Weekly Log!`);
-        };
 
         return (
           <div className="col" style={{ gap: 12 }}>
@@ -1215,77 +1189,58 @@ export function ProgressTab({ state, updateState }: Props) {
               </div>
             </div>
 
-            <div className="row" style={{ gap: 8 }}>
-              <button className="btn btn-primary" style={{ flex: 1 }} onClick={saveSnapshot}>
-                <BookmarkPlus size={16} /> Save to Weekly Log
-              </button>
-              <button className="btn" style={{ flex: 1 }} onClick={shareSummary}>
-                <Share2 size={16} /> Share / Copy
-              </button>
-            </div>
+            <button className="btn btn-primary" onClick={shareSummary}>
+              <Share2 size={16} /> Share / Copy Weekly Summary
+            </button>
             {shareMsg && <div className="small" style={{ color: 'var(--green)', textAlign: 'center' }}>{shareMsg}</div>}
 
-            {/* Saved Weekly Log Archive */}
+            {/* Auto-Saved Weekly Log Archive */}
             <div className="card col" style={{ gap: 8 }}>
               <div className="row between">
-                <h2 style={{ margin: 0 }}>Saved Weekly Log</h2>
-                <span className="small muted">{(state.weeklySnapshots ?? []).length} saved</span>
+                <h2 style={{ margin: 0 }}>Weekly Log</h2>
+                <span className="pill" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}>
+                  Auto-Saved · {(state.weeklySnapshots ?? []).length}w
+                </span>
               </div>
               <div className="small muted">
-                Use the arrows above to inspect any past week automatically from your history, or save a snapshot below to compare weeks side by side.
+                Every Mon–Sun week is automatically saved on your iPhone as you log — no manual saving needed.
               </div>
-              {(state.weeklySnapshots ?? []).length === 0 ? (
-                <div className="small muted" style={{ padding: '4px 0' }}>
-                  No saved snapshots yet — tap <strong>Save to Weekly Log</strong> at the end of each week.
-                </div>
-              ) : (
-                (state.weeklySnapshots ?? []).map((snap) => (
-                  <div
-                    key={snap.id}
-                    className="col"
-                    style={{
-                      gap: 4,
-                      padding: '10px 12px',
-                      borderRadius: 12,
-                      background: 'var(--surface-2)',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    <div className="row between">
-                      <strong style={{ fontSize: 13.5 }}>{snap.weekLabel}</strong>
-                      <button
-                        className="btn-ghost"
-                        style={{ padding: 2 }}
-                        onClick={() =>
-                          updateState((prev) => ({
-                            ...prev,
-                            weeklySnapshots: (prev.weeklySnapshots ?? []).filter((s) => s.id !== snap.id),
-                          }))
-                        }
-                        aria-label="Delete snapshot"
-                      >
-                        <Trash2 size={14} color="var(--muted)" />
-                      </button>
-                    </div>
-                    <div className="small muted" style={{ lineHeight: 1.45 }}>
-                      Avg:{' '}
-                      <strong style={{ color: 'var(--text)' }}>
-                        {snap.avgWeightKg !== undefined ? formatWeight(snap.avgWeightKg, state.weightUnit) : '—'}
-                      </strong>
-                      {snap.weeklyDeltaKg !== undefined && (
-                        <>
-                          {' '}
-                          ({snap.weeklyDeltaKg >= 0 ? '+' : ''}
-                          {toDisplayWeight(snap.weeklyDeltaKg, state.weightUnit).toFixed(2)} {state.weightUnit})
-                        </>
-                      )}{' '}
-                      · Adherence <strong style={{ color: 'var(--accent)' }}>{snap.adherencePct}%</strong> ·{' '}
-                      {snap.workouts} workouts · {snap.alcoholFreeDays}/7 AF · {snap.avgWaterML} mL/d
-                      {snap.avgProteinG !== undefined ? ` · ${snap.avgProteinG}g P` : ''}
-                    </div>
+              {(state.weeklySnapshots ?? []).map((snap, idx) => (
+                <div
+                  key={snap.id}
+                  className="col"
+                  style={{
+                    gap: 4,
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    background: idx === 0 ? 'var(--accent-soft)' : 'var(--surface-2)',
+                    border: idx === 0 ? '1px solid var(--accent)' : '1px solid var(--border)',
+                  }}
+                >
+                  <div className="row between">
+                    <strong style={{ fontSize: 13.5 }}>{snap.weekLabel}</strong>
+                    {idx === 0 && (
+                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>This Week</span>
+                    )}
                   </div>
-                ))
-              )}
+                  <div className="small muted" style={{ lineHeight: 1.45 }}>
+                    Avg:{' '}
+                    <strong style={{ color: 'var(--text)' }}>
+                      {snap.avgWeightKg !== undefined ? formatWeight(snap.avgWeightKg, state.weightUnit) : '—'}
+                    </strong>
+                    {snap.weeklyDeltaKg !== undefined && (
+                      <>
+                        {' '}
+                        ({snap.weeklyDeltaKg >= 0 ? '+' : ''}
+                        {toDisplayWeight(snap.weeklyDeltaKg, state.weightUnit).toFixed(2)} {state.weightUnit})
+                      </>
+                    )}{' '}
+                    · Adherence <strong style={{ color: 'var(--accent)' }}>{snap.adherencePct}%</strong> ·{' '}
+                    {snap.workouts} workouts · {snap.alcoholFreeDays}d AF · {snap.avgWaterML} mL/d
+                    {snap.avgProteinG !== undefined ? ` · ${snap.avgProteinG}g P` : ''}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         );

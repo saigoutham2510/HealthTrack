@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Sun, Dumbbell, UtensilsCrossed, Droplets, TrendingUp, Settings } from 'lucide-react';
 import type { AppState } from './types';
 import { loadState, saveState } from './utils/transfer';
-import { formatMinutes, isScheduledOn } from './utils/analytics';
+import { buildAutoWeeklySnapshots, formatMinutes, isScheduledOn } from './utils/analytics';
 import { TodayTab } from './components/TodayTab';
 
 const WorkoutsTab = lazy(() => import('./components/WorkoutsTab').then((m) => ({ default: m.WorkoutsTab })));
@@ -22,7 +22,12 @@ const TABS: { id: Tab; label: string; title: string; icon: typeof Sun }[] = [
 ];
 
 export default function App() {
-  const [state, setState] = useState<AppState>(() => loadState());
+  const [state, setState] = useState<AppState>(() => {
+    const loaded = loadState();
+    const withWeeks = { ...loaded, weeklySnapshots: buildAutoWeeklySnapshots(loaded) };
+    saveState(withWeeks);
+    return withWeeks;
+  });
   const [tab, setTab] = useState<Tab>('today');
   const [showSettings, setShowSettings] = useState(false);
   const firedRef = useRef<Set<string>>(new Set());
@@ -30,8 +35,9 @@ export default function App() {
   const updateState = (fn: (prev: AppState) => AppState) => {
     setState((prev) => {
       const next = fn(prev);
-      saveState(next);
-      return next;
+      const synced = { ...next, weeklySnapshots: buildAutoWeeklySnapshots(next) };
+      saveState(synced);
+      return synced;
     });
   };
 
