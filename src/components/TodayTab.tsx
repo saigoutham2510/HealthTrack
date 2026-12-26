@@ -1114,7 +1114,7 @@ export function TodayTab({ state, updateState }: Props) {
 
             <div
               ref={bmiContainerRef}
-              style={{ height: 200, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', touchAction: 'none' }}
+              style={{ height: 150, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', touchAction: 'none' }}
               onPointerDown={startBmiDrag}
             >
               {(() => {
@@ -1149,9 +1149,9 @@ export function TodayTab({ state, updateState }: Props) {
                         position: 'absolute',
                         left: 0,
                         right: 0,
-                        top: 90,
-                        height: 32,
-                        borderRadius: 16,
+                        top: 50,
+                        height: 28,
+                        borderRadius: 14,
                         background: trackGradient,
                         border: '1px solid var(--border)',
                       }}
@@ -1161,17 +1161,17 @@ export function TodayTab({ state, updateState }: Props) {
                       style={{
                         position: 'absolute',
                         left: `${labelCx}%`,
-                        top: 34,
+                        top: 18,
                         transform: 'translateX(-50%)',
                         background: 'rgba(255,255,255,0.92)',
                         border: '1px solid var(--border)',
-                        borderRadius: 10,
-                        padding: '6px 10px',
-                        fontSize: 12,
+                        borderRadius: 8,
+                        padding: '4px 8px',
+                        fontSize: 11,
                         fontWeight: 700,
                         color: 'var(--accent)',
                         whiteSpace: 'nowrap',
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                        boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
                         zIndex: 5,
                         pointerEvents: 'none',
                       }}
@@ -1183,16 +1183,16 @@ export function TodayTab({ state, updateState }: Props) {
                       style={{
                         position: 'absolute',
                         left: `${cx}%`,
-                        top: 106,
-                        width: 18,
-                        height: 18,
+                        top: 64,
+                        width: 16,
+                        height: 16,
                         borderRadius: 50,
                         background: 'var(--accent)',
-                        border: '2.5px solid white',
+                        border: '2px solid white',
                         transform: 'translate(-50%, -50%)',
                         cursor: bmiDragging ? 'grabbing' : 'grab',
                         zIndex: 10,
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.18)',
+                        boxShadow: '0 2px 5px rgba(0,0,0,0.15)',
                         touchAction: 'none',
                         userSelect: 'none',
                       }}
@@ -1202,43 +1202,6 @@ export function TodayTab({ state, updateState }: Props) {
                         startBmiDrag(e);
                       }}
                     />
-                    {/* Band name ticks along the bottom of the track */}
-                    <div
-                      style={{
-                        position: 'absolute',
-                        left: 0,
-                        right: 0,
-                        bottom: 8,
-                        padding: '0 12px',
-                      }}
-                    >
-                      {BMI_BANDS.map((band, i) => {
-                        // Evenly space labels across the track so they never overlap
-                        // on any screen width (iPhone, Android, desktop)
-                        const total = BMI_BANDS.length;
-                        const left = i === 0 ? 6 : i === total - 1 ? 94 : 6 + (i / (total - 1)) * 88;
-                        const isFirst = i === 0;
-                        const isLast = i === total - 1;
-                        return (
-                          <span
-                            key={band.label}
-                            style={{
-                              position: 'absolute',
-                              left: `${left}%`,
-                              transform: isFirst ? 'translateX(0)' : isLast ? 'translateX(-100%)' : 'translateX(-50%)',
-                              fontSize: 8.5,
-                              fontWeight: 700,
-                              color: band.color,
-                              textShadow: '0 1px 2px rgba(255,255,255,0.7)',
-                              whiteSpace: 'nowrap',
-                              letterSpacing: 0.5,
-                            }}
-                          >
-                            {band.label}
-                          </span>
-                        );
-                      })}
-                    </div>
                   </>
                 );
               })()}
