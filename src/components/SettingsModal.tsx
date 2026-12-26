@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { X, Download, Upload, Bell, RotateCcw, Plus, Trash2, Calendar } from 'lucide-react';
 import type { AppState, AppTheme, DietPreference, HabitBlock, Sex } from '../types';
-import { defaultHabits } from '../data/seed';
-import { formatMinutes } from '../utils/analytics';
-import { exportCSVBundle, exportJSONBackup, exportRoutineICS, parseWeightCSV } from '../utils/transfer';
+import { defaultHabits, createInitialState } from '../data/seed';
+import { formatMinutes, toDisplayWeight, fromDisplayWeight } from '../utils/analytics';
+import { exportCSVBundle, exportJSONBackup, exportRoutineICS, exportAllCSV, parseWeightCSV } from '../utils/transfer';
 
 interface Props {
   state: AppState;
@@ -13,9 +13,11 @@ interface Props {
 
 export function SettingsModal({ state, updateState, onClose }: Props) {
   const [msg, setMsg] = useState<string | null>(null);
+  const [timeErrors, setTimeErrors] = useState<Record<string, string | null>>({});
   const [notifStatus, setNotifStatus] = useState<string>(
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
+  const weightLabel = state.weightUnit === 'kg' ? 'kg' : 'lbs';
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const weightCsvRef = useRef<HTMLInputElement>(null);
 
@@ -152,26 +154,32 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
               />
             </div>
             <div className="col">
-              <label className="small muted">Start Weight (kg)</label>
+              <label className="small muted">Start Weight ({weightLabel})</label>
               <input
                 className="input"
                 type="number"
                 step="0.1"
-                value={state.profile.startingWeightKg}
+                value={toDisplayWeight(state.profile.startingWeightKg, state.weightUnit)}
                 onChange={(e) =>
-                  updateState((p) => ({ ...p, profile: { ...p.profile, startingWeightKg: Number(e.target.value) || 99 } }))
+                  updateState((p) => ({
+                    ...p,
+                    profile: { ...p.profile, startingWeightKg: fromDisplayWeight(Number(e.target.value) || 0, state.weightUnit) || 99 },
+                  }))
                 }
               />
             </div>
             <div className="col">
-              <label className="small muted">Target Weight (kg)</label>
+              <label className="small muted">Target Weight ({weightLabel})</label>
               <input
                 className="input"
                 type="number"
                 step="0.1"
-                value={state.profile.targetWeightKg}
+                value={toDisplayWeight(state.profile.targetWeightKg, state.weightUnit)}
                 onChange={(e) =>
-                  updateState((p) => ({ ...p, profile: { ...p.profile, targetWeightKg: Number(e.target.value) || 75 } }))
+                  updateState((p) => ({
+                    ...p,
+                    profile: { ...p.profile, targetWeightKg: fromDisplayWeight(Number(e.target.value) || 0, state.weightUnit) || 75 },
+                  }))
                 }
               />
             </div>
@@ -246,30 +254,72 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
               </button>
             </div>
           </div>
-          {state.habits.map((h) => (
-            <div key={h.id} className="habit-item row between" style={{ gap: 6 }}>
-              <input
-                className="input"
-                style={{ fontSize: 13, padding: '6px 8px' }}
-                value={h.title}
-                onChange={(e) =>
-                  updateState((p) => ({
-                    ...p,
-                    habits: p.habits.map((x) => (x.id === h.id ? { ...x, title: e.target.value } : x)),
-                  }))
-                }
-              />
-              <span className="small muted" style={{ whiteSpace: 'nowrap' }}>
-                {formatMinutes(h.startMinutes)}
-              </span>
-              <button
-                className="btn-ghost"
-                onClick={() => updateState((p) => ({ ...p, habits: p.habits.filter((x) => x.id !== h.id) }))}
-              >
-                <Trash2 size={15} color="var(--muted)" />
-              </button>
-            </div>
-          ))}
+          {state.habits.map((h) => {
+            const timeErr = timeErrors[h.id];
+            return (
+              <div key={h.id} className="habit-item row between" style={{ gap: 6, alignItems: 'center' }}>
+                <input
+                  className="input"
+                  style={{ fontSize: 13, padding: '6px 8px', flex: 1 }}
+                  value={h.title}
+                  onChange={(e) =>
+                    updateState((p) => ({
+                      ...p,
+                      habits: p.habits.map((x) => (x.id === h.id ? { ...x, title: e.target.value } : x)),
+                    }))
+                  }
+                />
+                <div className="row" style={{ gap: 3, alignItems: 'center', minWidth: 150 }}>
+                  <input
+                    className="input"
+                    type="time"
+                    style={{ width: 70, fontSize: 12, padding: '2px 6px' }}
+                    value={formatMinutes(h.startMinutes)}
+                    onChange={(e) => {
+                      const [hh, mm] = e.target.value.split(':').map(Number);
+                      if (hh == null || mm == null) return;
+                      const start = hh * 60 + mm;
+                      updateState((p) => ({
+                        ...p,
+                        habits: p.habits.map((x) =>
+                          x.id === h.id ? { ...x, startMinutes: start, endMinutes: Math.max(x.endMinutes, start + 10) } : x
+                        ),
+                      }));
+                      setTimeErrors((prev) => ({ ...prev, [h.id]: null }));
+                    }}
+                  />
+                  <span className="small muted" style={{ fontSize: 11 }}>–</span>
+                  <input
+                    className="input"
+                    type="time"
+                    style={{ width: 70, fontSize: 12, padding: '2px 6px' }}
+                    value={formatMinutes(h.endMinutes)}
+                    onChange={(e) => {
+                      const [hh, mm] = e.target.value.split(':').map(Number);
+                      if (hh == null || mm == null) return;
+                      const end = hh * 60 + mm;
+                      updateState((p) => ({
+                        ...p,
+                        habits: p.habits.map((x) => (x.id === h.id ? { ...x, endMinutes: end } : x)),
+                      }));
+                      setTimeErrors((prev) => ({ ...prev, [h.id]: end <= h.startMinutes ? 'End must be after start' : null }));
+                    }}
+                  />
+                </div>
+                {timeErr && (
+                  <span className="small" style={{ color: 'var(--red)', fontSize: 11, whiteSpace: 'nowrap' }}>
+                    {timeErr}
+                  </span>
+                )}
+                <button
+                  className="btn-ghost"
+                  onClick={() => updateState((p) => ({ ...p, habits: p.habits.filter((x) => x.id !== h.id) }))}
+                >
+                  <Trash2 size={15} color="var(--muted)" />
+                </button>
+              </div>
+            );
+          })}
         </div>
 
         {/* Backup & Export */}
@@ -300,6 +350,16 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
               </button>
             ))}
           </div>
+          <button
+            className="btn btn-sm btn-primary"
+            style={{ width: '100%', marginTop: 4 }}
+            onClick={() => {
+              exportAllCSV(state);
+              setMsg('Exporting all CSVs…');
+            }}
+          >
+            <Download size={14} /> Export All CSVs
+          </button>
           <div className="divider" />
           <input
             ref={jsonInputRef}
@@ -335,6 +395,29 @@ export function SettingsModal({ state, updateState, onClose }: Props) {
           <div className="small muted">
             Zero database, zero backend, zero login. Everything stays on your device in localStorage.
           </div>
+        </div>
+
+        {/* Danger Zone */}
+        <div className="card col" style={{ gap: 8, marginTop: 12 }}>
+          <h3 style={{ margin: 0 }}>Danger Zone</h3>
+          <button
+            className="btn btn-sm btn-danger"
+            style={{ width: '100%' }}
+            onClick={() => {
+              if (
+                !window.confirm(
+                  'This will permanently erase ALL your data (profile, weights, habits, workouts, meals, check-ins, backups). It cannot be undone. Continue?'
+                )
+              )
+                return;
+              const typed = window.prompt('Type RESET to confirm a full data reset:');
+              if (typed !== 'RESET') return;
+              updateState(() => createInitialState());
+              setMsg('All data reset to defaults.');
+            }}
+          >
+            Reset All Data
+          </button>
         </div>
       </div>
     </div>

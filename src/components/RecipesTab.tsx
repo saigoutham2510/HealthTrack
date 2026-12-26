@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Shuffle, Plus, Wand2, Trash2, X, Sparkles, Share2 } from 'lucide-react';
-import type { AppState, DietPreference, MealPlanDay, MealType, Recipe } from '../types';
+import { Shuffle, Plus, Wand2, Trash2, X, Sparkles, Share2, Utensils } from 'lucide-react';
+import type { AppState, DietPreference, MealLogEntry, MealPlanDay, MealType, Recipe } from '../types';
 import { RECIPES, allowedDiets, decodeRecipeText } from '../data/recipes';
+import { dateKeyFor, activeTimeZone } from '../data/seed';
 import { PlateVisual } from './PlateVisual';
 
 interface Props {
@@ -16,6 +17,10 @@ export function RecipesTab({ state, updateState }: Props) {
   const [meal, setMeal] = useState<MealType | 'all'>('all');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Recipe | null>(null);
+  const [logging, setLogging] = useState<Recipe | null>(null);
+  const [logMeal, setLogMeal] = useState<MealType>('lunch');
+  const [logDate, setLogDate] = useState<string>(dateKeyFor(new Date(), activeTimeZone(state.profile)));
+  const [logMsg, setLogMsg] = useState<string | null>(null);
   const [showPlan, setShowPlan] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
 
@@ -108,6 +113,26 @@ export function RecipesTab({ state, updateState }: Props) {
     setSteps('');
     setTip('');
     setShowAdd(false);
+  };
+
+  const handleLogMeal = () => {
+    if (!logging) return;
+    const entry: MealLogEntry = {
+      id: `meal-${Date.now()}`,
+      dateKey: logDate,
+      meal: logMeal,
+      title: logging.title,
+      proteinG: logging.proteinG,
+      kcal: logging.kcal,
+      recipeId: logging.id,
+    };
+    updateState((prev) => {
+      const existing = prev.mealLogs[logDate] || [];
+      return { ...prev, mealLogs: { ...prev.mealLogs, [logDate]: [...existing, entry] } };
+    });
+    setLogMsg(`Logged “${logging.title}” as ${logMeal[0].toUpperCase() + logMeal.slice(1)}`);
+    setLogging(null);
+    setTimeout(() => setLogMsg(null), 3000);
   };
 
   const shareRecipe = async (r: Recipe) => {
@@ -241,7 +266,20 @@ export function RecipesTab({ state, updateState }: Props) {
       <div className="card col" style={{ gap: 4 }}>
         <h2 style={{ margin: 0 }}>{filtered.length} Recipes</h2>
         {filtered.map((r) => (
-          <div key={r.id} className="habit-item row between" style={{ cursor: 'pointer' }} onClick={() => setSelected(r)}>
+          <div
+            key={r.id}
+            className="habit-item row between"
+            style={{ cursor: 'pointer' }}
+            role="button"
+            tabIndex={0}
+            onClick={() => setSelected(r)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setSelected(r);
+              }
+            }}
+          >
             <div className="col" style={{ gap: 4 }}>
               <strong style={{ fontSize: 14 }}>{r.title}</strong>
               <div className="row wrap small muted" style={{ gap: 6 }}>
@@ -256,6 +294,7 @@ export function RecipesTab({ state, updateState }: Props) {
             {r.isCustom && (
               <button
                 className="btn-ghost"
+                aria-label="Delete recipe"
                 onClick={(e) => {
                   e.stopPropagation();
                   updateState((p) => ({ ...p, customRecipes: p.customRecipes.filter((c) => c.id !== r.id) }));
@@ -274,10 +313,21 @@ export function RecipesTab({ state, updateState }: Props) {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="row between">
               <h2 style={{ margin: 0, flex: 1 }}>{selected.title}</h2>
-              <button className="btn-ghost" onClick={() => shareRecipe(selected)}>
+              <button
+                className="btn-ghost"
+                aria-label="Log as meal"
+                onClick={() => {
+                  setLogging(selected);
+                  setLogMeal(selected.mealType);
+                  setLogDate(dateKeyFor(new Date(), activeTimeZone(state.profile)));
+                }}
+              >
+                <Utensils size={18} />
+              </button>
+              <button className="btn-ghost" aria-label="Share recipe" onClick={() => shareRecipe(selected)}>
                 <Share2 size={18} />
               </button>
-              <button className="btn-ghost" onClick={() => setSelected(null)}>
+              <button className="btn-ghost" aria-label="Close" onClick={() => setSelected(null)}>
                 <X size={20} />
               </button>
             </div>
@@ -322,6 +372,38 @@ export function RecipesTab({ state, updateState }: Props) {
                 <strong>Tip:</strong> {selected.tip}
               </div>
             )}
+            {logging && (
+              <div className="card col" style={{ gap: 8, marginTop: 12 }}>
+                <h3 style={{ margin: 0 }}>Log as Meal</h3>
+                <div className="row" style={{ gap: 8 }}>
+                  <select
+                    className="input"
+                    value={logMeal}
+                    onChange={(e) => setLogMeal(e.target.value as MealType)}
+                  >
+                    <option value="breakfast">Breakfast</option>
+                    <option value="lunch">Lunch</option>
+                    <option value="dinner">Dinner</option>
+                    <option value="snack">Snack</option>
+                  </select>
+                  <input
+                    className="input"
+                    type="date"
+                    value={logDate}
+                    onChange={(e) => setLogDate(e.target.value)}
+                  />
+                </div>
+                <div className="row" style={{ gap: 8 }}>
+                  <button className="btn btn-primary" onClick={handleLogMeal}>
+                    Log Meal
+                  </button>
+                  <button className="btn-ghost" onClick={() => setLogging(null)}>
+                    Cancel
+                  </button>
+                </div>
+                {logMsg && <div className="small" style={{ color: 'var(--green)' }}>{logMsg}</div>}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -332,7 +414,7 @@ export function RecipesTab({ state, updateState }: Props) {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="row between">
               <h2 style={{ margin: 0 }}>Add / Decode Recipe</h2>
-              <button className="btn-ghost" onClick={() => setShowAdd(false)}>
+              <button className="btn-ghost" aria-label="Close" onClick={() => setShowAdd(false)}>
                 <X size={20} />
               </button>
             </div>

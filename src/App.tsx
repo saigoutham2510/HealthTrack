@@ -31,15 +31,45 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('today');
   const [showSettings, setShowSettings] = useState(false);
   const firedRef = useRef<Set<string>>(new Set());
+  const stateRef = useRef<AppState>(state);
+  const snapshotTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Keep the ref in sync with the latest committed state so the debounced
+  // snapshot rebuild always operates on fresh data.
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  // Rebuild auto weekly snapshots from the latest state and persist once.
+  const flushSnapshots = () => {
+    const s = {
+      ...stateRef.current,
+      weeklySnapshots: buildAutoWeeklySnapshots(stateRef.current),
+    };
+    saveState(s);
+    setState(s);
+    snapshotTimer.current = null;
+  };
 
   const updateState = (fn: (prev: AppState) => AppState) => {
     setState((prev) => {
       const next = fn(prev);
-      const synced = { ...next, weeklySnapshots: buildAutoWeeklySnapshots(next) };
-      saveState(synced);
-      return synced;
+      // Persist immediately without the expensive snapshot rebuild so the UI
+      // stays responsive on every keystroke/toggle.
+      saveState(next);
+      return next;
     });
+    // Debounce snapshot rebuild so rapid changes coalesce into one write.
+    if (snapshotTimer.current) clearTimeout(snapshotTimer.current);
+    snapshotTimer.current = setTimeout(flushSnapshots, 300);
   };
+
+  // Avoid setState after unmount.
+  useEffect(() => {
+    return () => {
+      if (snapshotTimer.current) clearTimeout(snapshotTimer.current);
+    };
+  }, []);
 
   // Apply System / Light / Dark theme
   useEffect(() => {

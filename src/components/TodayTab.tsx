@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import type {
   AppState,
+  EnergyLevel,
   EquipmentTag,
   HabitBlock,
   HabitKind,
@@ -97,6 +98,9 @@ export function TodayTab({ state, updateState }: Props) {
   const [medDuration, setMedDuration] = useState(300); // 5 min default
   const [medLeft, setMedLeft] = useState(300);
   const [medRunning, setMedRunning] = useState(false);
+  const [ciSleep, setCiSleep] = useState('');
+  const [ciEnergy, setCiEnergy] = useState<EnergyLevel | ''>('');
+  const [ciNote, setCiNote] = useState('');
   const [bulkUndo, setBulkUndo] = useState<{
     label: string;
     habitLogs: AppState['habitLogs'];
@@ -185,6 +189,12 @@ export function TodayTab({ state, updateState }: Props) {
   // Protein & Meal logs for selected date (calculated dynamically from latest weight)
   const allRecipes = [...RECIPES, ...state.customRecipes];
   const todayMeals = state.mealLogs?.[todayKey] ?? [];
+  const todayCheckIn = state.dailyCheckIns?.[todayKey];
+  const ciDirty =
+    ciSleep !== String(todayCheckIn?.sleepHours ?? '') ||
+    ciEnergy !== (todayCheckIn?.energy ?? '') ||
+    ciNote !== (todayCheckIn?.note ?? '');
+  const ciHasAny = ciSleep.trim() || ciEnergy || ciNote.trim();
   const todayProteinG = todayMeals.reduce((s, m) => s + m.proteinG, 0);
   const todayMealKcal = todayMeals.reduce((s, m) => s + m.kcal, 0);
   const proteinByWeightG = Math.max(80, Math.round(currentWeightKg * state.profile.proteinMinGPerKg));
@@ -554,6 +564,20 @@ export function TodayTab({ state, updateState }: Props) {
         },
       };
     });
+  };
+
+  const saveCheckIn = () => {
+    const sleep = ciSleep.trim() ? Number(ciSleep) : undefined;
+    const energy = ciEnergy || undefined;
+    const note = ciNote.trim() || undefined;
+    if (sleep === undefined && energy === undefined && !note) return;
+    updateState((prev) => ({
+      ...prev,
+      dailyCheckIns: {
+        ...(prev.dailyCheckIns ?? {}),
+        [todayKey]: { dateKey: todayKey, sleepHours: sleep, energy, note },
+      },
+    }));
   };
 
   const exportBackupNow = () => {
@@ -928,6 +952,59 @@ export function TodayTab({ state, updateState }: Props) {
               )}
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Daily Check-In: Sleep / Energy / Note */}
+      <div className="card col" style={{ gap: 10 }}>
+        <div className="row between">
+          <h2 style={{ margin: 0 }}>Daily Check-In</h2>
+          {todayCheckIn && (
+            <span className="small muted" style={{ color: 'var(--green)' }}>
+              ✓ Saved{' '}
+              {todayCheckIn.sleepHours != null ? `· ${todayCheckIn.sleepHours}h sleep` : ''}
+              {todayCheckIn.energy ? `· ${todayCheckIn.energy} energy` : ''}
+              {todayCheckIn.note ? ` · "${todayCheckIn.note}"` : ''}
+            </span>
+          )}
+        </div>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input
+            className="input"
+            type="number"
+            inputMode="decimal"
+            step="0.5"
+            min="0"
+            max="24"
+            placeholder="Sleep (hrs)"
+            style={{ flex: 1, minWidth: 110, padding: '6px 8px', fontSize: 12 }}
+            value={ciSleep}
+            onChange={(e) => setCiSleep(e.target.value)}
+          />
+          <div className="segmented" style={{ gap: 4 }}>
+            {(['low', 'medium', 'high'] as const).map((lvl) => (
+              <button
+                key={lvl}
+                className={ciEnergy === lvl ? 'active' : ''}
+                style={{ padding: '6px 8px', fontSize: 11.5 }}
+                onClick={() => setCiEnergy(lvl)}
+              >
+                {lvl[0].toUpperCase() + lvl.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <textarea
+          className="input"
+          rows={2}
+          placeholder="How did today feel? (mood, soreness, energy, note)"
+          value={ciNote}
+          onChange={(e) => setCiNote(e.target.value)}
+        />
+        <div className="row">
+          <button className="btn btn-primary" disabled={!ciHasAny || !ciDirty} onClick={saveCheckIn}>
+            Save Check-In
+          </button>
         </div>
       </div>
 

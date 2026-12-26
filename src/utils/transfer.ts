@@ -272,7 +272,7 @@ function parseFlexibleDate(raw: string): Date | null {
   return null;
 }
 
-export function parseWeightCSV(text: string, existing: WeightEntry[]): { added: WeightEntry[]; message: string } {
+export function parseWeightCSV(text: string, existing: WeightEntry[], tz?: string): { added: WeightEntry[]; message: string } {
   const rows = parseCSV(text);
   if (rows.length < 2) throw new Error('CSV appears empty.');
   const header = rows[0].map((h) => h.toLowerCase());
@@ -280,7 +280,7 @@ export function parseWeightCSV(text: string, existing: WeightEntry[]): { added: 
   const weightIdx = header.findIndex((h) => h.includes('weight'));
   if (dateIdx < 0 || weightIdx < 0) throw new Error('Expected "date" and "weight" columns.');
   const isLbs = header[weightIdx].includes('lb');
-  const seen = new Set(existing.map((w) => dateKeyFor(new Date(w.date))));
+  const seen = new Set(existing.map((w) => dateKeyFor(new Date(w.date), tz)));
   const added: WeightEntry[] = [];
   for (const r of rows.slice(1)) {
     if (r.length <= Math.max(dateIdx, weightIdx)) continue;
@@ -288,12 +288,30 @@ export function parseWeightCSV(text: string, existing: WeightEntry[]): { added: 
     const val = Number(r[weightIdx].replace(',', '.'));
     if (!d || !Number.isFinite(val) || val <= 0) continue;
     const kg = isLbs ? val / LBS_PER_KG : val;
-    const key = dateKeyFor(d);
+    const key = dateKeyFor(d, tz);
     if (kg < 25 || kg > 350 || seen.has(key)) continue;
     seen.add(key);
     added.push({ id: `csv-${key}-${Math.random().toString(36).slice(2, 6)}`, date: d.toISOString(), weightKg: kg, note: 'CSV import', source: 'csv' });
   }
   return { added, message: `Imported ${added.length} weight entries.` };
+}
+
+/**
+ * Exports every CSV bundle (weights, habits, drinks, workouts, measurements)
+ * in sequence so the user can grab a full local data dump in one action.
+ * Downloads are staggered slightly so browsers don't coalesce/block them.
+ */
+export function exportAllCSV(state: AppState): void {
+  const kinds: ('weights' | 'habits' | 'drinks' | 'workouts' | 'measurements')[] = [
+    'weights',
+    'habits',
+    'drinks',
+    'workouts',
+    'measurements',
+  ];
+  kinds.forEach((kind, idx) => {
+    setTimeout(() => exportCSVBundle(state, kind), idx * 250);
+  });
 }
 
 export function parseWearableFile(filename: string, text: string, existing: WearableMetric[]): { merged: WearableMetric[]; message: string } {

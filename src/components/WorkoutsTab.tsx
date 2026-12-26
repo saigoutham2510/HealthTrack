@@ -75,6 +75,11 @@ export function WorkoutsTab({ state, updateState }: Props) {
   const [timerLeft, setTimerLeft] = useState(state.defaultRestSeconds);
   const [timerRunning, setTimerRunning] = useState(false);
 
+  // History search + paging
+  const [histSearch, setHistSearch] = useState('');
+  const [histPage, setHistPage] = useState(0);
+  const HIST_PAGE_SIZE = 10;
+
   // Active logger
   const [logging, setLogging] = useState(false);
   const [startedAt, setStartedAt] = useState(Date.now());
@@ -511,10 +516,14 @@ export function WorkoutsTab({ state, updateState }: Props) {
                         >
                           {inPlan ? 'In Plan' : '+ Plan'}
                         </button>
-                        <button className="btn btn-sm" onClick={() => setSelectedExercise(ex)}>
+                        <button className="btn btn-sm" aria-label="Form guide" onClick={() => setSelectedExercise(ex)}>
                           <Video size={13} />
                         </button>
-                        <button className="btn-ghost" onClick={() => toggleLock(ex.id)}>
+                        <button
+                          className="btn-ghost"
+                          aria-label={locked ? 'Unlock' : 'Lock favorite'}
+                          onClick={() => toggleLock(ex.id)}
+                        >
                           {locked ? <Lock size={16} color="var(--orange)" /> : <Unlock size={16} color="var(--muted)" />}
                         </button>
                       </div>
@@ -529,33 +538,83 @@ export function WorkoutsTab({ state, updateState }: Props) {
 
       {/* History */}
       <div className="card col" style={{ gap: 8 }}>
-        <h2 style={{ margin: 0 }}>Workout History</h2>
-        {state.workouts.length === 0 && <div className="muted">No workouts logged yet.</div>}
-        {state.workouts.slice(0, 20).map((s) => {
-          const completed = s.sets.filter((x) => x.completed);
-          const vol = completed.reduce((acc, x) => acc + x.reps * x.loadKg, 0);
+        <div className="row between" style={{ gap: 8 }}>
+          <h2 style={{ margin: 0 }}>Workout History</h2>
+          <input
+            className="input"
+            style={{ width: 220, fontSize: 12 }}
+            placeholder="Search date, type, notes..."
+            value={histSearch}
+            onChange={(e) => {
+              setHistSearch(e.target.value);
+              setHistPage(0);
+            }}
+          />
+        </div>
+        {(() => {
+          const term = histSearch.toLowerCase().trim();
+          const filtered = state.workouts.filter(
+            (s) =>
+              !term ||
+              new Date(s.date).toLocaleDateString().toLowerCase().includes(term) ||
+              s.dayType.toLowerCase().includes(term) ||
+              (s.notes || '').toLowerCase().includes(term)
+          );
+          if (filtered.length === 0) return <div className="muted">No matching workouts.</div>;
+          const totalPages = Math.max(1, Math.ceil(filtered.length / HIST_PAGE_SIZE));
+          const page = Math.min(Math.max(histPage, 0), totalPages - 1);
+          const pageItems = filtered.slice(page * HIST_PAGE_SIZE, (page + 1) * HIST_PAGE_SIZE);
           return (
-            <div key={s.id} className="habit-item row between">
-              <div className="col" style={{ gap: 2 }}>
-                <strong style={{ fontSize: 14 }}>
-                  {s.dayType === 'strength' ? 'Strength' : 'Active Recovery'} ·{' '}
-                  {new Date(s.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                </strong>
-                <span className="small muted">
-                  {completed.length} sets · {Math.round(vol)} kg volume · {s.durationMinutes} min
-                </span>
-                {s.notes && <span className="small muted">{s.notes}</span>}
-              </div>
-              <button
-                className="btn-ghost"
-                aria-label="Delete workout"
-                onClick={() => updateState((p) => ({ ...p, workouts: p.workouts.filter((w) => w.id !== s.id) }))}
+            <div style={{ gap: 4 }}>
+              {pageItems.map((s) => {
+                const completed = s.sets.filter((x) => x.completed);
+                const vol = completed.reduce((acc, x) => acc + x.reps * x.loadKg, 0);
+                return (
+                  <div key={s.id} className="habit-item row between">
+                    <div className="col" style={{ gap: 2 }}>
+                      <strong style={{ fontSize: 14 }}>
+                        {s.dayType === 'strength' ? 'Strength' : 'Active Recovery'} ·{' '}
+                        {new Date(s.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                      </strong>
+                      <span className="small muted">
+                        {completed.length} sets · {Math.round(vol)} kg volume · {s.durationMinutes} min
+                      </span>
+                      {s.notes && <span className="small muted">{s.notes}</span>}
+                    </div>
+                    <button
+                      className="btn-ghost"
+                      aria-label="Delete workout"
+                      onClick={() => updateState((p) => ({ ...p, workouts: p.workouts.filter((w) => w.id !== s.id) }))}
+                    >
+                      <Trash2 size={16} color="var(--muted)" />
+                    </button>
+                  </div>
+                );
+              })}
+              <div
+                className="row wrap"
+                style={{ justifyContent: 'center', gap: 6, marginTop: 8, fontSize: 12 }}
               >
-                <Trash2 size={16} color="var(--muted)" />
-              </button>
+                <button
+                  className="btn btn-sm"
+                  disabled={page <= 0}
+                  onClick={() => setHistPage(page - 1)}
+                >
+                  Prev
+                </button>
+                <span className="small muted">Page {page + 1} of {totalPages}</span>
+                <button
+                  className="btn btn-sm"
+                  disabled={page >= totalPages - 1}
+                  onClick={() => setHistPage(page + 1)}
+                >
+                  Next
+                </button>
+                <span className="small muted">({filtered.length} total)</span>
+              </div>
             </div>
           );
-        })}
+        })()}
       </div>
 
       {/* Active Workout Logger Modal */}
@@ -752,7 +811,7 @@ export function WorkoutsTab({ state, updateState }: Props) {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="row between">
               <h2 style={{ margin: 0 }}>Rest Timer</h2>
-              <button className="btn-ghost" onClick={() => setShowTimer(false)}>
+              <button className="btn-ghost" aria-label="Close" onClick={() => setShowTimer(false)}>
                 <X size={20} />
               </button>
             </div>
@@ -808,7 +867,7 @@ export function WorkoutsTab({ state, updateState }: Props) {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="row between">
               <h2 style={{ margin: 0, flex: 1 }}>{selectedExercise.name}</h2>
-              <button className="btn-ghost" onClick={() => setSelectedExercise(null)}>
+              <button className="btn-ghost" aria-label="Close" onClick={() => setSelectedExercise(null)}>
                 <X size={20} />
               </button>
             </div>
