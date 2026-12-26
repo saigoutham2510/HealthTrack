@@ -102,6 +102,7 @@ export function TodayTab({ state, updateState }: Props) {
   const [checklistFilter, setChecklistFilter] = useState<'all' | 'pending' | 'done'>('all');
   const [activeGraph, setActiveGraph] = useState<'bmi' | 'weight' | null>(null);
   const [paceChoice, setPaceChoice] = useState<'mid' | 'fast' | 'slow' | 'none'>('mid');
+  const [weightRange, setWeightRange] = useState<7 | 30 | 90 | 0>(0);
   const [customMealTitle, setCustomMealTitle] = useState('');
   const [customMealProtein, setCustomMealProtein] = useState('');
   const [customMealKcal, setCustomMealKcal] = useState('');
@@ -1081,12 +1082,14 @@ export function TodayTab({ state, updateState }: Props) {
             </div>
 
             {/* Default BMI band list — tap a band to snap the marker to its mid-weight */}
-            {(() => {
-              const hM2 = state.profile.heightCm / 100;
-              return (
-                <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                  {BMI_BANDS.map((band) => {
-                    const loW = toDisplayWeight(band.lo * hM2 * hM2, state.weightUnit);
+            <div className="row between small muted" style={{ marginBottom: 6 }}>
+              <span>Tap a band or drag the dot to move your weight:</span>
+              <span className="muted" style={{ fontSize: 10 }}>Drag the dot left/right — the dot shows your BMI band</span>
+            </div>
+            <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+              {BMI_BANDS.map((band) => {
+                const hM2 = state.profile.heightCm / 100;
+                const loW = toDisplayWeight(band.lo * hM2 * hM2, state.weightUnit);
                 const hiW = toDisplayWeight(band.hi * hM2 * hM2, state.weightUnit);
                 return (
                   <button
@@ -1099,9 +1102,7 @@ export function TodayTab({ state, updateState }: Props) {
                   </button>
                 );
               })}
-                </div>
-              );
-            })()}
+            </div>
 
             <div
               ref={bmiContainerRef}
@@ -1124,7 +1125,7 @@ export function TodayTab({ state, updateState }: Props) {
                 const bands = BMI_BANDS.map(({ lo, hi, label, soft }) => [lo, hi, label, soft] as const);
 
                 return (
-                  <svg width="100%" height="180" viewBox="0 0 100 180" style={{ display: 'block' }}>
+                  <svg width="100%" height="180" viewBox="0 0 100 180" style={{ display: 'block' }} onPointerDown={startBmiDrag}>
                     {bands.map(([lo, hi, label, color]) => {
                       const yTop = 170 - ((hi - bmiMin) / (bmiMax - bmiMin)) * 150;
                       const yBot = 170 - ((lo - bmiMin) / (bmiMax - bmiMin)) * 150;
@@ -1158,11 +1159,15 @@ export function TodayTab({ state, updateState }: Props) {
                     <circle
                       cx={cx}
                       cy={cy}
-                      r={6}
+                      r={7}
                       fill="var(--accent)"
                       stroke="white"
-                      strokeWidth={2}
+                      strokeWidth={2.5}
                       style={{ cursor: bmiDragging ? 'grabbing' : 'grab' }}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        startBmiDrag(e as unknown as React.PointerEvent);
+                      }}
                     />
                     <text
                       x={cx}
@@ -1214,7 +1219,7 @@ export function TodayTab({ state, updateState }: Props) {
               <h2 style={{ margin: 0, fontSize: 15 }}>Weight Progress</h2>
               <button className="btn btn-sm" onClick={() => setActiveGraph(null)}>Close</button>
             </div>
-            <div className="segmented" style={{ width: 250, marginBottom: 8 }}>
+            <div className="segmented" style={{ width: 250, marginBottom: 6 }}>
               {(['mid', 'fast', 'slow', 'none'] as const).map((k) => (
                 <button
                   key={k}
@@ -1225,10 +1230,26 @@ export function TodayTab({ state, updateState }: Props) {
                 </button>
               ))}
             </div>
+            <div className="segmented" style={{ width: 220, marginBottom: 8 }}>
+              {([0, 7, 30, 90] as const).map((r) => (
+                <button
+                  key={r}
+                  className={weightRange === r ? 'active' : ''}
+                  onClick={() => setWeightRange(r)}
+                >
+                  {r === 0 ? 'All' : `${r}d`}
+                </button>
+              ))}
+            </div>
             <div style={{ height: 220, width: '100%', borderRadius: 10, border: '1px solid var(--border)', overflow: 'hidden', position: 'relative' }}>
               {(() => {
-                const pts = sortedWeights;
+                let pts = sortedWeights;
+                if (weightRange !== 0) {
+                  const cutoff = Date.now() - weightRange * 86400_000;
+                  pts = sortedWeights.filter((p) => new Date(p.date).getTime() >= cutoff);
+                }
                 const n = pts.length;
+                if (n === 0) return <div className="small muted">No weights in this range.</div>;
                 const kgVals = pts.map((p) => p.weightKg);
                 const targetKg = state.profile.targetWeightKg;
                 const minKg = Math.min(...kgVals, targetKg) - 1;
@@ -1242,6 +1263,13 @@ export function TodayTab({ state, updateState }: Props) {
                 const spanTs = Math.max(showEndTs - firstTs, 86400_000);
                 const xForTs = (ts: number) => ((ts - firstTs) / spanTs) * 100;
                 const yFor = (kg: number) => 160 - ((kg - minKg) / kSpan) * 140;
+
+                // Y-axis weight grid lines + labels (5 evenly spaced ticks)
+                const yTicks = 5;
+                const yGrid = Array.from({ length: yTicks }, (_, i) => {
+                  const kg = minKg + (i / (yTicks - 1)) * kSpan;
+                  return kg;
+                });
 
                 // Pick a tick label format based on the overall time span (days → years)
                 const firstYear = new Date(firstTs).getFullYear();
@@ -1297,6 +1325,15 @@ export function TodayTab({ state, updateState }: Props) {
                 return (
                   <div style={{ padding: 12 }}>
                     <svg width="100%" height="190" viewBox="0 0 100 190" style={{ display: 'block' }}>
+                      {/* Y-axis weight grid lines */}
+                      {yGrid.map((kg, i) => (
+                        <g key={i}>
+                          <line x1={28} x2={100} y1={yFor(kg)} y2={yFor(kg)} stroke="var(--border)" strokeWidth={1} opacity="0.5" />
+                          <text x={24} y={yFor(kg) + 3} textAnchor="end" fill="var(--muted)" fontSize={8}>
+                            {toDisplayWeight(kg, state.weightUnit).toFixed(0)}
+                          </text>
+                        </g>
+                      ))}
                       {paceLine}
                       {/* Actual weight line */}
                       <polyline points={dailyPath} fill="none" stroke="var(--accent)" strokeWidth={3} strokeLinecap="round" />
@@ -1321,10 +1358,10 @@ export function TodayTab({ state, updateState }: Props) {
                       >
                         {toDisplayWeight(pts[n - 1].weightKg, state.weightUnit).toFixed(1)}
                       </text>
-                      <text x={2} y={22} fill="var(--muted)" fontSize={9}>
+                      <text x={100} y={22} textAnchor="end" fill="var(--muted)" fontSize={8}>
                         {toDisplayWeight(maxKg, state.weightUnit).toFixed(0)}
                       </text>
-                      <text x={2} y={178} fill="var(--muted)" fontSize={9}>
+                      <text x={100} y={178} textAnchor="end" fill="var(--muted)" fontSize={8}>
                         {toDisplayWeight(minKg, state.weightUnit).toFixed(0)}
                       </text>
                     </svg>
