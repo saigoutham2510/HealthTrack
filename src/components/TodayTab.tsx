@@ -922,6 +922,72 @@ export function TodayTab({ state, updateState }: Props) {
             <span className="tile-sub">Goal {formatWeight(state.profile.targetWeightKg, state.weightUnit)}</span>
           </div>
         </div>
+
+        {/* Target Pace Weight Check */}
+        {(() => {
+          const startTs = new Date(`${state.profile.startDate}T12:00:00`).getTime();
+          const selTs = new Date(`${todayKey}T12:00:00`).getTime();
+          const daysElapsed = Number.isFinite(startTs) ? Math.max(0, (selTs - startTs) / 86400_000) : 0;
+          const minPace = state.profile.paceMinKgPerWeek;
+          const maxPace = state.profile.paceMaxKgPerWeek;
+          const midPace = (minPace + maxPace) / 2;
+          const target = state.profile.targetWeightKg;
+
+          const paceMidKg = Math.max(target, startKg - (midPace / 7) * daysElapsed);
+          const paceSlowKg = Math.max(target, startKg - (minPace / 7) * daysElapsed);
+          const paceFastKg = Math.max(target, startKg - (maxPace / 7) * daysElapsed);
+          const compareKg = rolling7 ?? currentWeightKg;
+          const diffKg = compareKg - paceMidKg; // negative = ahead of midpoint pace
+
+          const isAhead = compareKg <= paceFastKg + 0.1;
+          const isOnPace = compareKg <= paceSlowKg + 0.25;
+          const statusLabel = isAhead
+            ? 'Ahead of Pace ✓'
+            : isOnPace
+              ? 'On Target Pace ✓'
+              : 'Slightly Behind';
+          const statusColor = isOnPace ? 'var(--green)' : 'var(--orange)';
+          const statusBg = isOnPace ? 'var(--green-soft)' : 'var(--orange-soft)';
+          const nextWeekTargetKg = Math.max(target, currentWeightKg - midPace);
+
+          return (
+            <div
+              className="col"
+              style={{
+                gap: 6,
+                background: 'var(--surface-2)',
+                border: `1px solid ${isOnPace ? 'color-mix(in srgb, var(--green) 35%, var(--border))' : 'color-mix(in srgb, var(--orange) 35%, var(--border))'}`,
+                borderRadius: 12,
+                padding: '10px 12px',
+              }}
+            >
+              <div className="row between" style={{ gap: 8 }}>
+                <div className="col" style={{ gap: 1 }}>
+                  <span className="tile-label">Target Pace Weight Today</span>
+                  <strong style={{ fontSize: 16 }}>
+                    {formatWeight(paceMidKg, state.weightUnit)}{' '}
+                    <span className="small muted" style={{ fontWeight: 500 }}>
+                      (zone {toDisplayWeight(paceFastKg, state.weightUnit).toFixed(1)}–{toDisplayWeight(paceSlowKg, state.weightUnit).toFixed(1)} {state.weightUnit})
+                    </span>
+                  </strong>
+                </div>
+                <span className="pill" style={{ background: statusBg, color: statusColor, whiteSpace: 'nowrap' }}>
+                  {statusLabel}
+                </span>
+              </div>
+              <div className="row between small muted" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <span>
+                  {diffKg <= 0
+                    ? `${toDisplayWeight(Math.abs(diffKg), state.weightUnit).toFixed(2)} ${state.weightUnit} ahead of ${midPace.toFixed(2)} kg/wk pace`
+                    : `${toDisplayWeight(diffKg, state.weightUnit).toFixed(2)} ${state.weightUnit} above ${midPace.toFixed(2)} kg/wk pace`}
+                </span>
+                <span>
+                  Next 7d goal: <strong style={{ color: 'var(--text)' }}>{formatWeight(nextWeekTargetKg, state.weightUnit)}</strong>
+                </span>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Next Up */}
