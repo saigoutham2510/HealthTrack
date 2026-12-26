@@ -81,14 +81,14 @@ export function SettingsModal({ state, updateState, onClose, fullPage = false }:
 
   const content = (
     <>
-      <div className="row between">
-        <h2 style={{ margin: 0 }}>Settings</h2>
-        {!fullPage && (
+      {!fullPage && (
+        <div className="row between">
+          <h2 style={{ margin: 0 }}>Settings</h2>
           <button className="btn-ghost" onClick={onClose}>
             <X size={20} />
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Version */}
       <div className="row between small muted" style={{ marginBottom: 16, paddingBottom: 10, borderBottom: '1px solid var(--border)' }}>
