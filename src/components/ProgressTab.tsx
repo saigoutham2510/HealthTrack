@@ -47,7 +47,7 @@ type SectionView = 'overview' | 'calculators' | 'skincare' | 'wearables' | 'summ
 
 export function ProgressTab({ state, updateState }: Props) {
   const [section, setSection] = useState<SectionView>('overview');
-  const [range, setRange] = useState<30 | 90 | 0>(30);
+  const [range, setRange] = useState<7 | 30 | 90 | 0>(7);
   const [selectedWeightIdx, setSelectedWeightIdx] = useState<number | null>(null);
 
   // Calculator state
@@ -217,13 +217,13 @@ export function ProgressTab({ state, updateState }: Props) {
     }
   };
 
-  // Weight SVG chart coordinates
+  // Weight SVG chart coordinates (true daily calendar timeline)
   const renderWeightChart = () => {
     if (points.length === 0) return <div className="muted">Log your weight on the Today tab to see the trend.</div>;
     const W = 340;
-    const H = 195;
-    const padL = 46;
-    const padR = 22;
+    const H = 198;
+    const padL = 44;
+    const padR = 18;
     const padT = 22;
     const padB = 34;
     const plotW = W - padL - padR;
@@ -236,29 +236,51 @@ export function ProgressTab({ state, updateState }: Props) {
     const midY = (minY + maxY) / 2;
     const spanY = Math.max(maxY - minY, 1);
 
-    const xFor = (i: number) => (points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW);
+    // Build daily calendar timeline
+    const dayKeys =
+      range === 7
+        ? lastNDays(7).map((d) => dateKeyFor(d, tz))
+        : range > 0
+          ? lastNDays(range).map((d) => dateKeyFor(d, tz))
+          : (() => {
+              const firstTs = points[0].ts;
+              const lastTs = Math.max(points[points.length - 1].ts, new Date(`${todayKey}T12:00:00`).getTime());
+              const keys: string[] = [];
+              for (let t = firstTs; t <= lastTs + 3600_000; t += 86400_000) {
+                keys.push(dateKeyFor(new Date(t), tz));
+              }
+              return keys.length ? keys : [todayKey];
+            })();
+
+    const minTs = new Date(`${dayKeys[0]}T12:00:00`).getTime();
+    const maxTs = new Date(`${dayKeys[dayKeys.length - 1]}T12:00:00`).getTime();
+    const spanTs = Math.max(maxTs - minTs, 86400_000);
+
+    const xForTs = (ts: number) => padL + ((ts - minTs) / spanTs) * plotW;
     const yFor = (v: number) => padT + plotH - ((v - minY) / spanY) * plotH;
     const fmtDate = (dateKey: string) =>
       new Date(`${dateKey}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const fmtShortDay = (dateKey: string) =>
+      new Date(`${dateKey}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-    const dailyPath = points
-      .map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(toDisplayWeight(p.kg, state.weightUnit)).toFixed(1)}`)
+    const visiblePoints = points.filter((p) => p.ts >= minTs - 43200_000 && p.ts <= maxTs + 43200_000);
+    const plotted = visiblePoints.length ? visiblePoints : points;
+
+    const dailyPath = plotted
+      .map((p, i) => `${i === 0 ? 'M' : 'L'}${xForTs(p.ts).toFixed(1)},${yFor(toDisplayWeight(p.kg, state.weightUnit)).toFixed(1)}`)
       .join(' ');
-    const avgPath = points
-      .map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(toDisplayWeight(p.rollingAvg, state.weightUnit)).toFixed(1)}`)
+    const avgPath = plotted
+      .map((p, i) => `${i === 0 ? 'M' : 'L'}${xForTs(p.ts).toFixed(1)},${yFor(toDisplayWeight(p.rollingAvg, state.weightUnit)).toFixed(1)}`)
       .join(' ');
 
-    // Pick up to 5 evenly-spaced X-axis date ticks (always includes first and last)
-    const tickIndices = new Set<number>([0, points.length - 1]);
-    if (points.length > 2) {
-      const steps = Math.min(4, points.length - 1);
-      for (let s = 1; s < steps; s++) {
-        tickIndices.add(Math.round((s * (points.length - 1)) / steps));
-      }
-    }
-    const ticks = [...tickIndices].sort((a, b) => a - b);
-    const activeIdx = selectedWeightIdx !== null && selectedWeightIdx < points.length ? selectedWeightIdx : points.length - 1;
-    const activePt = points[activeIdx];
+    // Show every day when <= 8 days, otherwise 5 evenly spaced calendar dates
+    const tickKeys: string[] =
+      dayKeys.length <= 8
+        ? dayKeys
+        : Array.from({ length: 5 }, (_, s) => dayKeys[Math.round((s * (dayKeys.length - 1)) / 4)]);
+
+    const activeIdx = selectedWeightIdx !== null && selectedWeightIdx < plotted.length ? selectedWeightIdx : plotted.length - 1;
+    const activePt = plotted[activeIdx];
 
     return (
       <div className="col" style={{ gap: 6 }}>
@@ -271,7 +293,7 @@ export function ProgressTab({ state, updateState }: Props) {
             </span>
           </div>
         )}
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 205 }}>
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 208 }}>
           {/* Horizontal grid lines + Y-axis labels */}
           {[maxY, midY, minY].map((val, idx) => {
             const y = yFor(val);
@@ -298,14 +320,14 @@ export function ProgressTab({ state, updateState }: Props) {
           <path d={avgPath} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" />
 
           {/* Data points */}
-          {points.map((p, i) => {
-            const cx = xFor(i);
+          {plotted.map((p, i) => {
+            const cx = xForTs(p.ts);
             const cy = yFor(toDisplayWeight(p.kg, state.weightUnit));
             const isSelected = i === activeIdx;
             return (
               <g key={p.dateKey} style={{ cursor: 'pointer' }} onClick={() => setSelectedWeightIdx(i)}>
                 <circle cx={cx} cy={cy} r={isSelected ? 5 : 3.5} fill={isSelected ? 'var(--accent)' : 'var(--text)'} />
-                {(i === 0 || i === points.length - 1 || isSelected) && (
+                {(plotted.length <= 8 || i === 0 || i === plotted.length - 1 || isSelected) && (
                   <text x={cx} y={cy - 9} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--text)">
                     {toDisplayWeight(p.kg, state.weightUnit).toFixed(1)}
                   </text>
@@ -314,16 +336,16 @@ export function ProgressTab({ state, updateState }: Props) {
             );
           })}
 
-          {/* X-axis Date & Month ticks */}
+          {/* X-axis Daily Date & Month ticks */}
           <line x1={padL} x2={W - padR} y1={H - padB} y2={H - padB} stroke="var(--border)" strokeWidth="1" />
-          {ticks.map((idx) => {
-            const x = xFor(idx);
-            const anchor = idx === 0 && ticks.length > 1 ? 'start' : idx === points.length - 1 && ticks.length > 1 ? 'end' : 'middle';
+          {tickKeys.map((key, idx) => {
+            const x = xForTs(new Date(`${key}T12:00:00`).getTime());
+            const anchor = idx === 0 ? 'start' : idx === tickKeys.length - 1 ? 'end' : 'middle';
             return (
-              <g key={idx}>
+              <g key={key}>
                 <line x1={x} x2={x} y1={H - padB} y2={H - padB + 4} stroke="var(--muted)" strokeWidth="1" />
-                <text x={x} y={H - 12} textAnchor={anchor} fontSize="10" fill="var(--muted)" fontWeight="600">
-                  {fmtDate(points[idx].dateKey)}
+                <text x={x} y={H - 12} textAnchor={anchor} fontSize={dayKeys.length <= 8 ? '8.5' : '9.5'} fill="var(--muted)" fontWeight="600">
+                  {fmtShortDay(key)}
                 </text>
               </g>
             );
@@ -358,9 +380,16 @@ export function ProgressTab({ state, updateState }: Props) {
           <div className="card col" style={{ gap: 8 }}>
             <div className="row between">
               <h2 style={{ margin: 0 }}>Weight Trend</h2>
-              <div className="segmented" style={{ width: 140 }}>
-                {([30, 90, 0] as const).map((r) => (
-                  <button key={r} className={range === r ? 'active' : ''} onClick={() => setRange(r)}>
+              <div className="segmented" style={{ width: 176 }}>
+                {([7, 30, 90, 0] as const).map((r) => (
+                  <button
+                    key={r}
+                    className={range === r ? 'active' : ''}
+                    onClick={() => {
+                      setRange(r);
+                      setSelectedWeightIdx(null);
+                    }}
+                  >
                     {r === 0 ? 'All' : `${r}d`}
                   </button>
                 ))}
