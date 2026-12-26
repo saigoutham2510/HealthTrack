@@ -23,15 +23,22 @@ const TABS: { id: Tab; label: string; title: string; icon: typeof Sun }[] = [
 export default function App() {
   const [state, setState] = useState<AppState>(() => {
     const loaded = loadState();
-    const withWeeks = { ...loaded, weeklySnapshots: buildAutoWeeklySnapshots(loaded) };
-    saveState(withWeeks);
-    return withWeeks;
+    return { ...loaded, weeklySnapshots: buildAutoWeeklySnapshots(loaded) };
   });
   const [tab, setTab] = useState<Tab>('today');
   const [showSettings, setShowSettings] = useState(false);
   const firedRef = useRef<Set<string>>(new Set());
   const stateRef = useRef<AppState>(state);
   const snapshotTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initialSaveDone = useRef(false);
+
+  // Persist migrated/snapshot state after mount so the initial render isn't
+  // blocked by a localStorage write — app paints in milliseconds.
+  useEffect(() => {
+    if (initialSaveDone.current) return;
+    initialSaveDone.current = true;
+    saveState(state);
+  }, []);
 
   // Keep the ref in sync with the latest committed state so the debounced
   // snapshot rebuild always operates on fresh data.

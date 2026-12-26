@@ -1,5 +1,5 @@
 // Keep this in sync with src/version.ts APP_VERSION — bump both on each release
-const CACHE = 'healthtrack-v55';
+const CACHE = 'healthtrack-v56';
 const SHELL = [
   './',
   './index.html',

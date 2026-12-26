@@ -1213,13 +1213,12 @@ export function TodayTab({ state, updateState }: Props) {
                       }}
                     >
                       {BMI_BANDS.map((band, i) => {
-                        const loPct = p(band.lo);
-                        const hiPct = p(band.hi);
-                        const mid = (loPct + hiPct) / 2;
-                        // Keep labels inside the track on narrow screens (iPhone)
-                        const left = Math.min(94, Math.max(6, mid));
+                        // Evenly space labels across the track so they never overlap
+                        // on any screen width (iPhone, Android, desktop)
+                        const total = BMI_BANDS.length;
+                        const left = i === 0 ? 6 : i === total - 1 ? 94 : 6 + (i / (total - 1)) * 88;
                         const isFirst = i === 0;
-                        const isLast = i === BMI_BANDS.length - 1;
+                        const isLast = i === total - 1;
                         return (
                           <span
                             key={band.label}
@@ -1227,11 +1226,12 @@ export function TodayTab({ state, updateState }: Props) {
                               position: 'absolute',
                               left: `${left}%`,
                               transform: isFirst ? 'translateX(0)' : isLast ? 'translateX(-100%)' : 'translateX(-50%)',
-                              fontSize: 9,
-                              fontWeight: 600,
+                              fontSize: 8.5,
+                              fontWeight: 700,
                               color: band.color,
-                              textShadow: '0 1px 2px rgba(255,255,255,0.6)',
+                              textShadow: '0 1px 2px rgba(255,255,255,0.7)',
                               whiteSpace: 'nowrap',
+                              letterSpacing: 0.5,
                             }}
                           >
                             {band.label}
