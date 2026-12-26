@@ -1,8 +1,32 @@
 import { useEffect, useState } from 'react';
-import { Lock, Unlock, Shuffle, Play, Timer, Trash2, CheckCircle2, Circle, Plus, BookOpen, X, Video, ExternalLink } from 'lucide-react';
-import type { AppState, WorkoutDayType, WorkoutSetEntry } from '../types';
-import { EXERCISES, STYLE_BLURB, exerciseVideoURL, shuffleWorkout, type Exercise, type TrainingStyle } from '../data/exercises';
-import { activeTimeZone, dateKeyFor } from '../data/seed';
+import {
+  Lock,
+  Unlock,
+  Shuffle,
+  Play,
+  Timer,
+  Trash2,
+  CheckCircle2,
+  Circle,
+  Plus,
+  BookOpen,
+  X,
+  Video,
+  ExternalLink,
+  Building2,
+  Home,
+} from 'lucide-react';
+import type { AppState, EquipmentTag, WorkoutDayType, WorkoutLocation, WorkoutSetEntry } from '../types';
+import {
+  EXERCISES,
+  STYLE_BLURB,
+  exerciseVideoURL,
+  matchesEquipment,
+  shuffleWorkout,
+  type Exercise,
+  type TrainingStyle,
+} from '../data/exercises';
+import { EQUIPMENT_META, GYM_GEAR, HOME_GEAR, activeTimeZone, dateKeyFor } from '../data/seed';
 import { ExerciseVisual } from './ExerciseVisual';
 
 interface Props {
@@ -49,10 +73,40 @@ export function WorkoutsTab({ state, updateState }: Props) {
   }, [timerRunning]);
 
   const lockedSet = new Set(state.lockedExercises);
+  const ownedSet = new Set<EquipmentTag>(['bodyweight', ...state.ownedEquipment]);
   const planIDs = dayType === 'strength' ? state.strengthPlan : state.recoveryPlan;
   const plan = planIDs
     .map((id) => EXERCISES.find((e) => e.id === id))
     .filter((e): e is Exercise => Boolean(e && e.dayType === dayType));
+
+  const switchLocation = (loc: WorkoutLocation) => {
+    const preset = loc === 'gym' ? [...GYM_GEAR] : [...HOME_GEAR];
+    const gearSet = new Set<EquipmentTag>(['bodyweight', ...preset]);
+    updateState((prev) => ({
+      ...prev,
+      workoutLocation: loc,
+      ownedEquipment: preset,
+      strengthPlan: shuffleWorkout('strength', new Set(prev.lockedExercises), loc, gearSet),
+      recoveryPlan: shuffleWorkout('recovery', new Set(prev.lockedExercises), loc, gearSet),
+    }));
+  };
+
+  const toggleGear = (tag: EquipmentTag) => {
+    if (tag === 'bodyweight') return;
+    updateState((prev) => {
+      const has = prev.ownedEquipment.includes(tag);
+      const nextGear: EquipmentTag[] = has
+        ? prev.ownedEquipment.filter((g) => g !== tag)
+        : [...prev.ownedEquipment, tag];
+      const gearSet = new Set<EquipmentTag>(['bodyweight', ...nextGear]);
+      return {
+        ...prev,
+        ownedEquipment: nextGear,
+        strengthPlan: shuffleWorkout('strength', new Set(prev.lockedExercises), prev.workoutLocation, gearSet),
+        recoveryPlan: shuffleWorkout('recovery', new Set(prev.lockedExercises), prev.workoutLocation, gearSet),
+      };
+    });
+  };
 
   const toggleLock = (id: string) => {
     updateState((prev) => {
@@ -65,7 +119,7 @@ export function WorkoutsTab({ state, updateState }: Props) {
   };
 
   const doShuffle = () => {
-    const next = shuffleWorkout(dayType, lockedSet);
+    const next = shuffleWorkout(dayType, lockedSet, state.workoutLocation, ownedSet);
     updateState((prev) =>
       dayType === 'strength' ? { ...prev, strengthPlan: next } : { ...prev, recoveryPlan: next }
     );
@@ -186,6 +240,44 @@ export function WorkoutsTab({ state, updateState }: Props) {
     <div className="content">
       <div className="card col" style={{ gap: 10 }}>
         <div className="segmented" style={{ width: '100%' }}>
+          <button
+            className={state.workoutLocation === 'gym' ? 'active' : ''}
+            onClick={() => switchLocation('gym')}
+          >
+            <span className="row" style={{ justifyContent: 'center', gap: 6 }}>
+              <Building2 size={14} /> Gym
+            </span>
+          </button>
+          <button
+            className={state.workoutLocation === 'home' ? 'active' : ''}
+            onClick={() => switchLocation('home')}
+          >
+            <span className="row" style={{ justifyContent: 'center', gap: 6 }}>
+              <Home size={14} /> Home
+            </span>
+          </button>
+        </div>
+        <div className="col" style={{ gap: 6 }}>
+          <span className="small muted">Equipment I have (tap to toggle — plan auto-updates):</span>
+          <div className="row wrap" style={{ gap: 6 }}>
+            {EQUIPMENT_META.filter((m) => state.workoutLocation === 'gym' || m.id !== 'machines').map((item) => {
+              const active = ownedSet.has(item.id);
+              return (
+                <button
+                  key={item.id}
+                  className={`chip ${active ? 'active' : ''}`}
+                  onClick={() => toggleGear(item.id)}
+                  disabled={item.id === 'bodyweight'}
+                >
+                  {active ? '✓ ' : ''}
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="divider" />
+        <div className="segmented" style={{ width: '100%' }}>
           <button className={dayType === 'strength' ? 'active' : ''} onClick={() => setDayType('strength')}>
             Strength (M/W/F)
           </button>
@@ -195,8 +287,8 @@ export function WorkoutsTab({ state, updateState }: Props) {
         </div>
         <div className="small muted">
           {dayType === 'strength'
-            ? '07:00–07:35 · Full-body circuit. Progressive overload: +1 rep or small load bump each session.'
-            : '07:00–07:30 · Zone-2 cardio + mobility flow.'}
+            ? '07:00–07:35 · Full-body circuit tailored to your selected equipment.'
+            : '07:00–07:30 · Zone-2 cardio + mobility tailored to your selected equipment.'}
         </div>
       </div>
 
@@ -273,6 +365,7 @@ export function WorkoutsTab({ state, updateState }: Props) {
             const list = EXERCISES.filter(
               (e) =>
                 e.style === style &&
+                matchesEquipment(e, state.workoutLocation, ownedSet) &&
                 (!libSearch.trim() ||
                   e.name.toLowerCase().includes(libSearch.toLowerCase()) ||
                   e.muscles.toLowerCase().includes(libSearch.toLowerCase()))
@@ -284,6 +377,7 @@ export function WorkoutsTab({ state, updateState }: Props) {
                 <span className="small muted">{STYLE_BLURB[style]}</span>
                 {list.map((ex) => {
                   const locked = lockedSet.has(ex.id);
+                  const inPlan = planIDs.includes(ex.id);
                   return (
                     <div key={ex.id} className="habit-item row between">
                       <div
@@ -297,6 +391,21 @@ export function WorkoutsTab({ state, updateState }: Props) {
                         </span>
                       </div>
                       <div className="row" style={{ gap: 4 }}>
+                        <button
+                          className={`btn btn-sm ${inPlan ? 'btn-primary' : ''}`}
+                          onClick={() => {
+                            updateState((prev) => {
+                              const key = ex.dayType === 'strength' ? 'strengthPlan' : 'recoveryPlan';
+                              const cur = prev[key];
+                              const next = cur.includes(ex.id)
+                                ? cur.filter((id) => id !== ex.id)
+                                : [...cur, ex.id];
+                              return { ...prev, [key]: next };
+                            });
+                          }}
+                        >
+                          {inPlan ? 'In Plan' : '+ Plan'}
+                        </button>
                         <button className="btn btn-sm" onClick={() => setSelectedExercise(ex)}>
                           <Video size={13} />
                         </button>

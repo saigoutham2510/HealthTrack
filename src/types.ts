@@ -4,6 +4,17 @@ export type AppTheme = 'system' | 'light' | 'dark';
 export type WeightUnit = 'kg' | 'lbs';
 export type HabitStatus = 'done' | 'skipped' | 'pending';
 export type WorkoutDayType = 'strength' | 'recovery';
+export type WorkoutLocation = 'gym' | 'home';
+export type EquipmentTag =
+  | 'bodyweight'
+  | 'dumbbells'
+  | 'kettlebell'
+  | 'bench'
+  | 'bands'
+  | 'machines'
+  | 'cardio_machine'
+  | 'pullup_bar'
+  | 'mat';
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
 export type HabitKind =
@@ -175,6 +186,8 @@ export interface AppState {
   drinks: DrinkEntry[];
   skincare: Record<string, SkincareLog>; // key: `${dateKey}|${period}`
   workouts: WorkoutSession[];
+  workoutLocation: WorkoutLocation;
+  ownedEquipment: EquipmentTag[];
   lockedExercises: string[];
   strengthPlan: string[];
   recoveryPlan: string[];

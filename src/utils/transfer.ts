@@ -43,6 +43,8 @@ export function loadState(): AppState {
       weights: parsed.weights ?? base.weights,
       drinks: parsed.drinks ?? [],
       workouts: parsed.workouts ?? [],
+      workoutLocation: parsed.workoutLocation ?? base.workoutLocation,
+      ownedEquipment: parsed.ownedEquipment?.length ? parsed.ownedEquipment : base.ownedEquipment,
       measurements: parsed.measurements ?? [],
       customRecipes: parsed.customRecipes ?? [],
       lockedExercises: parsed.lockedExercises ?? [],

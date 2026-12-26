@@ -1,4 +1,4 @@
-import type { WorkoutDayType } from '../types';
+import type { EquipmentTag, WorkoutDayType, WorkoutLocation } from '../types';
 
 export type TrainingStyle =
   | 'Science-Based Hypertrophy'
@@ -24,6 +24,8 @@ export interface Exercise {
   style: TrainingStyle;
   muscles: string;
   equipment: string;
+  locations: WorkoutLocation[];
+  requiredGear: EquipmentTag[];
   defaultSets: number;
   defaultReps: number;
   defaultLoadKg: number;
@@ -41,7 +43,17 @@ export function exerciseVideoURL(exercise: Exercise): string {
   return `https://www.youtube.com/results?search_query=${q}`;
 }
 
+export function matchesEquipment(
+  ex: Exercise,
+  location: WorkoutLocation,
+  ownedGear: Set<EquipmentTag>
+): boolean {
+  if (!ex.locations.includes(location)) return false;
+  return ex.requiredGear.every((g) => g === 'bodyweight' || ownedGear.has(g));
+}
+
 export const EXERCISES: Exercise[] = [
+  // SQUAT
   {
     id: 'goblet-squat',
     name: 'Goblet Squat',
@@ -49,6 +61,8 @@ export const EXERCISES: Exercise[] = [
     style: 'Progressive Overload Compounds',
     muscles: 'Quads, glutes, core',
     equipment: '1 Dumbbell / Kettlebell',
+    locations: ['gym', 'home'],
+    requiredGear: ['dumbbells'],
     defaultSets: 3,
     defaultReps: 10,
     defaultLoadKg: 12,
@@ -61,12 +75,54 @@ export const EXERCISES: Exercise[] = [
     pattern: 'squat',
   },
   {
+    id: 'leg-press',
+    name: 'Leg Press Machine',
+    dayType: 'strength',
+    style: 'Science-Based Hypertrophy',
+    muscles: 'Quads, glutes',
+    equipment: 'Leg Press Machine',
+    locations: ['gym'],
+    requiredGear: ['machines'],
+    defaultSets: 3,
+    defaultReps: 10,
+    defaultLoadKg: 60,
+    repRange: '10–12 reps',
+    restSeconds: 90,
+    tempo: '3-1-1',
+    progressionRule: 'Start at 60 kg (135 lb) sled load. Hit 3×12 with full controlled depth, then add +10 kg and reset to 3×10.',
+    defaultMinutes: 0,
+    cues: ['Feet shoulder-width mid-sled', 'Lower until knees ~90° without lower back curling', 'Do not lock knees hard at top'],
+    pattern: 'squat',
+  },
+  {
+    id: 'bw-tempo-squat',
+    name: 'Bodyweight Tempo Squat (3-2-1)',
+    dayType: 'strength',
+    style: 'Circuit Conditioning',
+    muscles: 'Quads, glutes, core',
+    equipment: 'Bodyweight only',
+    locations: ['home', 'gym'],
+    requiredGear: ['bodyweight'],
+    defaultSets: 3,
+    defaultReps: 15,
+    defaultLoadKg: 0,
+    repRange: '12–20 reps',
+    restSeconds: 60,
+    tempo: '3-2-1',
+    progressionRule: 'Zero gear needed. Build to 3×20 with a 2s bottom pause, then progress to split squats.',
+    defaultMinutes: 0,
+    cues: ['3s slow lower, 2s pause at bottom', 'Keep heels flat and chest proud', 'Drive up through mid-foot'],
+    pattern: 'squat',
+  },
+  {
     id: 'split-squat',
     name: 'Rear-Foot Elevated Split Squat',
     dayType: 'strength',
     style: 'Athletic / Injury-Proof',
     muscles: 'Quads, glutes',
-    equipment: 'Bench + 2 Dumbbells',
+    equipment: 'Bench/Chair + Dumbbells',
+    locations: ['gym', 'home'],
+    requiredGear: ['bench', 'dumbbells'],
     defaultSets: 3,
     defaultReps: 8,
     defaultLoadKg: 8,
@@ -84,7 +140,9 @@ export const EXERCISES: Exercise[] = [
     dayType: 'strength',
     style: 'Science-Based Hypertrophy',
     muscles: 'Quads, glutes',
-    equipment: 'Box/Chair + Dumbbell',
+    equipment: 'Bench/Chair + Dumbbell',
+    locations: ['gym', 'home'],
+    requiredGear: ['bench', 'dumbbells'],
     defaultSets: 3,
     defaultReps: 10,
     defaultLoadKg: 12,
@@ -96,6 +154,8 @@ export const EXERCISES: Exercise[] = [
     cues: ['3 s slow descent', 'Light tap on box without relaxing core', 'Stand explosively'],
     pattern: 'squat',
   },
+
+  // HINGE
   {
     id: 'rdl',
     name: 'Romanian Deadlift (DB)',
@@ -103,6 +163,8 @@ export const EXERCISES: Exercise[] = [
     style: 'Progressive Overload Compounds',
     muscles: 'Hamstrings, glutes, lower back',
     equipment: '2 Dumbbells',
+    locations: ['gym', 'home'],
+    requiredGear: ['dumbbells'],
     defaultSets: 3,
     defaultReps: 10,
     defaultLoadKg: 12,
@@ -115,12 +177,54 @@ export const EXERCISES: Exercise[] = [
     pattern: 'hinge',
   },
   {
+    id: 'leg-curl',
+    name: 'Seated / Lying Leg Curl Machine',
+    dayType: 'strength',
+    style: 'Science-Based Hypertrophy',
+    muscles: 'Hamstrings',
+    equipment: 'Leg Curl Machine',
+    locations: ['gym'],
+    requiredGear: ['machines'],
+    defaultSets: 3,
+    defaultReps: 12,
+    defaultLoadKg: 30,
+    repRange: '10–15 reps',
+    restSeconds: 60,
+    tempo: '2-1-2',
+    progressionRule: 'Start at 30 kg (65 lb). Hit 3×15 with full 2s controlled return, then bump +5 kg.',
+    defaultMinutes: 0,
+    cues: ['Keep hips pressed into pad', 'Squeeze hamstrings 1s at peak', 'Slow 2s release'],
+    pattern: 'hinge',
+  },
+  {
+    id: 'bw-glute-bridge',
+    name: 'Single-Leg Glute Bridge (Bodyweight)',
+    dayType: 'strength',
+    style: 'Athletic / Injury-Proof',
+    muscles: 'Glutes, hamstrings',
+    equipment: 'Bodyweight / Mat',
+    locations: ['home', 'gym'],
+    requiredGear: ['bodyweight'],
+    defaultSets: 3,
+    defaultReps: 12,
+    defaultLoadKg: 0,
+    repRange: '10–15 / leg',
+    restSeconds: 45,
+    tempo: '2-2-1',
+    progressionRule: 'Zero gear needed. Hold 2s at top; once 3×15/leg is easy, place a dumbbell across hips.',
+    defaultMinutes: 0,
+    cues: ['Drive through heel', 'Keep pelvis completely level', 'Squeeze glute 2s at top'],
+    pattern: 'hinge',
+  },
+  {
     id: 'single-leg-rdl',
     name: 'Single-Leg RDL',
     dayType: 'strength',
     style: 'Athletic / Injury-Proof',
     muscles: 'Hamstrings, glutes, balance',
     equipment: '1 Dumbbell',
+    locations: ['gym', 'home'],
+    requiredGear: ['dumbbells'],
     defaultSets: 3,
     defaultReps: 8,
     defaultLoadKg: 10,
@@ -139,6 +243,8 @@ export const EXERCISES: Exercise[] = [
     style: 'Circuit Conditioning',
     muscles: 'Posterior chain, conditioning',
     equipment: '1 Kettlebell',
+    locations: ['gym', 'home'],
+    requiredGear: ['kettlebell'],
     defaultSets: 3,
     defaultReps: 15,
     defaultLoadKg: 16,
@@ -152,11 +258,13 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: 'glute-bridge',
-    name: 'Hip Thrust / Glute Bridge',
+    name: 'Hip Thrust / Glute Bridge (Weighted)',
     dayType: 'strength',
     style: 'Science-Based Hypertrophy',
     muscles: 'Glutes',
     equipment: 'Bench + Dumbbell',
+    locations: ['gym', 'home'],
+    requiredGear: ['bench', 'dumbbells'],
     defaultSets: 3,
     defaultReps: 12,
     defaultLoadKg: 15,
@@ -168,6 +276,8 @@ export const EXERCISES: Exercise[] = [
     cues: ['Chin tucked', 'Ribs down', 'Squeeze glutes 1 s at top'],
     pattern: 'hinge',
   },
+
+  // PUSH
   {
     id: 'push-up',
     name: 'Push-Up / Incline Push-Up',
@@ -175,6 +285,8 @@ export const EXERCISES: Exercise[] = [
     style: 'Progressive Overload Compounds',
     muscles: 'Chest, triceps, front delts',
     equipment: 'Bodyweight / Bench',
+    locations: ['gym', 'home'],
+    requiredGear: ['bodyweight'],
     defaultSets: 3,
     defaultReps: 10,
     defaultLoadKg: 0,
@@ -187,12 +299,34 @@ export const EXERCISES: Exercise[] = [
     pattern: 'push',
   },
   {
+    id: 'machine-chest-press',
+    name: 'Chest Press Machine',
+    dayType: 'strength',
+    style: 'Science-Based Hypertrophy',
+    muscles: 'Chest, triceps, shoulders',
+    equipment: 'Chest Press Machine',
+    locations: ['gym'],
+    requiredGear: ['machines'],
+    defaultSets: 3,
+    defaultReps: 10,
+    defaultLoadKg: 35,
+    repRange: '8–12 reps',
+    restSeconds: 75,
+    tempo: '3-1-1',
+    progressionRule: 'Start at 35 kg (75 lb). Hit 3×12 with controlled 3s lowering, then add +5 kg and reset to 3×8.',
+    defaultMinutes: 0,
+    cues: ['Handles aligned with mid-chest', 'Shoulder blades pinned back', 'Smooth press without shrugging'],
+    pattern: 'push',
+  },
+  {
     id: 'db-incline-press',
     name: 'Dumbbell Incline Press',
     dayType: 'strength',
     style: 'Science-Based Hypertrophy',
     muscles: 'Upper chest, front delts, triceps',
     equipment: '30° Bench + 2 Dumbbells',
+    locations: ['gym', 'home'],
+    requiredGear: ['bench', 'dumbbells'],
     defaultSets: 3,
     defaultReps: 10,
     defaultLoadKg: 10,
@@ -211,6 +345,8 @@ export const EXERCISES: Exercise[] = [
     style: 'Athletic / Injury-Proof',
     muscles: 'Shoulders, triceps, core',
     equipment: '1 Dumbbell',
+    locations: ['gym', 'home'],
+    requiredGear: ['dumbbells'],
     defaultSets: 3,
     defaultReps: 8,
     defaultLoadKg: 8,
@@ -222,13 +358,17 @@ export const EXERCISES: Exercise[] = [
     cues: ['Squeeze back glute hard', 'Press slightly in front of ear', 'No lower-back arch'],
     pattern: 'push',
   },
+
+  // PULL
   {
     id: 'db-row',
     name: 'One-Arm Dumbbell Row',
     dayType: 'strength',
     style: 'Progressive Overload Compounds',
     muscles: 'Lats, mid-back, biceps',
-    equipment: '1 Dumbbell + Bench',
+    equipment: '1 Dumbbell + Bench/Chair',
+    locations: ['gym', 'home'],
+    requiredGear: ['dumbbells'],
     defaultSets: 3,
     defaultReps: 10,
     defaultLoadKg: 14,
@@ -237,7 +377,67 @@ export const EXERCISES: Exercise[] = [
     tempo: '2-1-1',
     progressionRule: 'Start at 14 kg (30 lb). Add +1 rep/arm until 3×12 is clean with a 1s squeeze, then jump to 16 kg (35 lb) and reset to 3×8.',
     defaultMinutes: 0,
-    cues: ['Flat back supported on bench', 'Pull elbow back toward hip (not straight up)', 'Pause 1s at top, slow controlled lower'],
+    cues: ['Flat back supported on bench or knee', 'Pull elbow back toward hip (not straight up)', 'Pause 1s at top, slow controlled lower'],
+    pattern: 'pull',
+  },
+  {
+    id: 'lat-pulldown',
+    name: 'Lat Pulldown (Cable)',
+    dayType: 'strength',
+    style: 'Science-Based Hypertrophy',
+    muscles: 'Lats, upper back, biceps',
+    equipment: 'Lat Pulldown Cable',
+    locations: ['gym'],
+    requiredGear: ['machines'],
+    defaultSets: 3,
+    defaultReps: 10,
+    defaultLoadKg: 40,
+    repRange: '8–12 reps',
+    restSeconds: 75,
+    tempo: '2-1-2',
+    progressionRule: 'Start at 40 kg (85–90 lb). Hit 3×12 pulling cleanly to upper chest, then add +5 kg and reset to 3×8.',
+    defaultMinutes: 0,
+    cues: ['Slightly wider than shoulder grip', 'Drive elbows down to ribs', 'Full stretch at top without swinging'],
+    pattern: 'pull',
+  },
+  {
+    id: 'cable-seated-row',
+    name: 'Seated Cable Row',
+    dayType: 'strength',
+    style: 'Science-Based Hypertrophy',
+    muscles: 'Mid-back, lats, rear delts',
+    equipment: 'Cable Row Machine',
+    locations: ['gym'],
+    requiredGear: ['machines'],
+    defaultSets: 3,
+    defaultReps: 10,
+    defaultLoadKg: 35,
+    repRange: '10–12 reps',
+    restSeconds: 75,
+    tempo: '2-1-2',
+    progressionRule: 'Start at 35 kg (75–80 lb). Hit 3×12 with 1s squeeze, then increase +5 kg.',
+    defaultMinutes: 0,
+    cues: ['Chest tall, no excessive leaning back', 'Pull handle to lower ribs', 'Control the stretch forward'],
+    pattern: 'pull',
+  },
+  {
+    id: 'doorframe-row',
+    name: 'Towel / Doorframe Bodyweight Row',
+    dayType: 'strength',
+    style: 'Circuit Conditioning',
+    muscles: 'Back, biceps, grip',
+    equipment: 'Bodyweight + Sturdy Door/Towel',
+    locations: ['home'],
+    requiredGear: ['bodyweight'],
+    defaultSets: 3,
+    defaultReps: 12,
+    defaultLoadKg: 0,
+    repRange: '10–15 reps',
+    restSeconds: 60,
+    tempo: '2-1-1',
+    progressionRule: 'Zero-gear home pull. Walk feet closer to door to make it harder once you hit 3×15.',
+    defaultMinutes: 0,
+    cues: ['Keep body straight and tight', 'Pull chest forward by squeezing shoulder blades', 'Lower slowly'],
     pattern: 'pull',
   },
   {
@@ -247,6 +447,8 @@ export const EXERCISES: Exercise[] = [
     style: 'Science-Based Hypertrophy',
     muscles: 'Upper back, rear delts, lats',
     equipment: 'Incline Bench + 2 Dumbbells',
+    locations: ['gym', 'home'],
+    requiredGear: ['bench', 'dumbbells'],
     defaultSets: 3,
     defaultReps: 12,
     defaultLoadKg: 10,
@@ -265,6 +467,8 @@ export const EXERCISES: Exercise[] = [
     style: 'Athletic / Injury-Proof',
     muscles: 'Rear delts, rotator cuff, posture',
     equipment: 'Resistance Band',
+    locations: ['gym', 'home'],
+    requiredGear: ['bands'],
     defaultSets: 2,
     defaultReps: 15,
     defaultLoadKg: 0,
@@ -282,7 +486,9 @@ export const EXERCISES: Exercise[] = [
     dayType: 'strength',
     style: 'Circuit Conditioning',
     muscles: 'Back, biceps, core',
-    equipment: 'Bar or TRX',
+    equipment: 'Pull-Up Bar / TRX',
+    locations: ['gym', 'home'],
+    requiredGear: ['pullup_bar'],
     defaultSets: 3,
     defaultReps: 8,
     defaultLoadKg: 0,
@@ -294,6 +500,8 @@ export const EXERCISES: Exercise[] = [
     cues: ['Body rigid like a plank', 'Pull chest to bar', 'Lower under control'],
     pattern: 'pull',
   },
+
+  // CORE
   {
     id: 'farmer-carry',
     name: "Farmer's Carry",
@@ -301,6 +509,8 @@ export const EXERCISES: Exercise[] = [
     style: 'Athletic / Injury-Proof',
     muscles: 'Grip, core, traps, posture',
     equipment: '2 Heavy Dumbbells',
+    locations: ['gym', 'home'],
+    requiredGear: ['dumbbells'],
     defaultSets: 3,
     defaultReps: 30,
     defaultLoadKg: 16,
@@ -318,7 +528,9 @@ export const EXERCISES: Exercise[] = [
     dayType: 'strength',
     style: 'Athletic / Injury-Proof',
     muscles: 'Deep core, spine stability',
-    equipment: 'Mat',
+    equipment: 'Bodyweight / Mat',
+    locations: ['gym', 'home'],
+    requiredGear: ['bodyweight'],
     defaultSets: 2,
     defaultReps: 10,
     defaultLoadKg: 0,
@@ -336,7 +548,9 @@ export const EXERCISES: Exercise[] = [
     dayType: 'strength',
     style: 'Circuit Conditioning',
     muscles: 'Core',
-    equipment: 'Mat',
+    equipment: 'Bodyweight / Mat',
+    locations: ['gym', 'home'],
+    requiredGear: ['bodyweight'],
     defaultSets: 3,
     defaultReps: 35,
     defaultLoadKg: 0,
@@ -355,6 +569,8 @@ export const EXERCISES: Exercise[] = [
     style: 'Circuit Conditioning',
     muscles: 'Core, conditioning',
     equipment: 'Bodyweight',
+    locations: ['gym', 'home'],
+    requiredGear: ['bodyweight'],
     defaultSets: 3,
     defaultReps: 20,
     defaultLoadKg: 0,
@@ -366,13 +582,17 @@ export const EXERCISES: Exercise[] = [
     cues: ['Hips level (no bouncing)', 'Drive knees toward chest', 'Stay light on toes'],
     pattern: 'core',
   },
+
+  // RECOVERY / CARDIO
   {
     id: 'brisk-walk',
     name: 'Brisk Walk (Zone 2)',
     dayType: 'recovery',
     style: 'Low-Impact Cardio',
     muscles: 'Cardio, fat oxidation',
-    equipment: 'Outdoors / Treadmill',
+    equipment: 'Outdoors / Indoors',
+    locations: ['gym', 'home'],
+    requiredGear: ['bodyweight'],
     defaultSets: 1,
     defaultReps: 0,
     defaultLoadKg: 0,
@@ -391,6 +611,8 @@ export const EXERCISES: Exercise[] = [
     style: 'Low-Impact Cardio',
     muscles: 'Glutes, calves, cardio',
     equipment: 'Treadmill',
+    locations: ['gym', 'home'],
+    requiredGear: ['cardio_machine'],
     defaultSets: 1,
     defaultReps: 0,
     defaultLoadKg: 0,
@@ -408,7 +630,9 @@ export const EXERCISES: Exercise[] = [
     dayType: 'recovery',
     style: 'Low-Impact Cardio',
     muscles: 'Quads, cardio',
-    equipment: 'Bike / Stationary Bike',
+    equipment: 'Stationary Bike',
+    locations: ['gym', 'home'],
+    requiredGear: ['cardio_machine'],
     defaultSets: 1,
     defaultReps: 0,
     defaultLoadKg: 0,
@@ -427,6 +651,8 @@ export const EXERCISES: Exercise[] = [
     style: 'Low-Impact Cardio',
     muscles: 'Legs, cardio',
     equipment: 'Stairs / Stepper',
+    locations: ['gym', 'home'],
+    requiredGear: ['bodyweight'],
     defaultSets: 1,
     defaultReps: 0,
     defaultLoadKg: 0,
@@ -439,30 +665,14 @@ export const EXERCISES: Exercise[] = [
     pattern: 'cardio',
   },
   {
-    id: 'swim',
-    name: 'Easy Swim / Aqua Walk',
-    dayType: 'recovery',
-    style: 'Low-Impact Cardio',
-    muscles: 'Full body, joints',
-    equipment: 'Pool',
-    defaultSets: 1,
-    defaultReps: 0,
-    defaultLoadKg: 0,
-    repRange: '20–30 min',
-    restSeconds: 0,
-    tempo: 'Relaxed',
-    progressionRule: 'Add 2–4 laps per week at an easy conversational effort.',
-    defaultMinutes: 25,
-    cues: ['Relaxed strokes', 'Rest at walls as needed'],
-    pattern: 'cardio',
-  },
-  {
     id: 'hip-mobility',
     name: '90/90 Hip & T-Spine Flow',
     dayType: 'recovery',
     style: 'Mobility & Recovery',
     muscles: 'Hips, thoracic spine',
-    equipment: 'Mat',
+    equipment: 'Bodyweight / Mat',
+    locations: ['gym', 'home'],
+    requiredGear: ['bodyweight'],
     defaultSets: 1,
     defaultReps: 0,
     defaultLoadKg: 0,
@@ -480,7 +690,9 @@ export const EXERCISES: Exercise[] = [
     dayType: 'recovery',
     style: 'Mobility & Recovery',
     muscles: 'Spine, hips, shoulders',
-    equipment: 'Mat',
+    equipment: 'Bodyweight / Mat',
+    locations: ['gym', 'home'],
+    requiredGear: ['bodyweight'],
     defaultSets: 1,
     defaultReps: 0,
     defaultLoadKg: 0,
@@ -498,7 +710,9 @@ export const EXERCISES: Exercise[] = [
     dayType: 'recovery',
     style: 'Mobility & Recovery',
     muscles: 'Soft tissue recovery',
-    equipment: 'Foam Roller',
+    equipment: 'Foam Roller / Mat',
+    locations: ['gym', 'home'],
+    requiredGear: ['mat'],
     defaultSets: 1,
     defaultReps: 0,
     defaultLoadKg: 0,
@@ -512,20 +726,28 @@ export const EXERCISES: Exercise[] = [
   },
 ];
 
-export function shuffleWorkout(dayType: WorkoutDayType, lockedIDs: Set<string>): string[] {
-  const pool = EXERCISES.filter((e) => e.dayType === dayType);
-  const result = pool.filter((e) => lockedIDs.has(e.id));
+export function shuffleWorkout(
+  dayType: WorkoutDayType,
+  lockedIDs: Set<string>,
+  location: WorkoutLocation = 'gym',
+  ownedGear?: Set<EquipmentTag>
+): string[] {
+  const pool = EXERCISES.filter(
+    (e) => e.dayType === dayType && (!ownedGear || matchesEquipment(e, location, ownedGear))
+  );
+  const fallbackPool = pool.length ? pool : EXERCISES.filter((e) => e.dayType === dayType);
+  const result = fallbackPool.filter((e) => lockedIDs.has(e.id));
   const patterns = dayType === 'strength' ? ['squat', 'hinge', 'push', 'pull', 'core'] : ['cardio', 'mobility'];
   for (const p of patterns) {
     if (!result.some((r) => r.pattern === p)) {
-      const candidates = pool.filter((e) => e.pattern === p && !result.includes(e));
+      const candidates = fallbackPool.filter((e) => e.pattern === p && !result.includes(e));
       if (candidates.length > 0) {
         result.push(candidates[Math.floor(Math.random() * candidates.length)]);
       }
     }
   }
-  if (dayType === 'strength' && result.length < 6) {
-    const extras = pool.filter((e) => !result.includes(e) && (e.pattern === 'pull' || e.pattern === 'hinge'));
+  if (dayType === 'strength' && result.length < 5) {
+    const extras = fallbackPool.filter((e) => !result.includes(e));
     if (extras.length > 0) result.push(extras[Math.floor(Math.random() * extras.length)]);
   }
   return result.map((e) => e.id);

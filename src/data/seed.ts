@@ -1,4 +1,30 @@
-import type { AppState, DrinkType, HabitBlock, UserProfile } from '../types';
+import type { AppState, DrinkType, EquipmentTag, HabitBlock, UserProfile } from '../types';
+
+export const EQUIPMENT_META: { id: EquipmentTag; label: string }[] = [
+  { id: 'bodyweight', label: 'Bodyweight' },
+  { id: 'dumbbells', label: 'Dumbbells' },
+  { id: 'kettlebell', label: 'Kettlebell' },
+  { id: 'bench', label: 'Bench / Chair' },
+  { id: 'bands', label: 'Resistance Band' },
+  { id: 'machines', label: 'Barbell / Cables / Machines' },
+  { id: 'cardio_machine', label: 'Treadmill / Bike' },
+  { id: 'pullup_bar', label: 'Pull-Up Bar / TRX' },
+  { id: 'mat', label: 'Mat / Foam Roller' },
+];
+
+export const GYM_GEAR: EquipmentTag[] = [
+  'bodyweight',
+  'dumbbells',
+  'kettlebell',
+  'bench',
+  'bands',
+  'machines',
+  'cardio_machine',
+  'pullup_bar',
+  'mat',
+];
+
+export const HOME_GEAR: EquipmentTag[] = ['bodyweight', 'dumbbells', 'bench', 'mat'];
 
 export const DRINK_META: Record<
   DrinkType,
@@ -255,6 +281,8 @@ export function createInitialState(): AppState {
     drinks: [],
     skincare: {},
     workouts: [],
+    workoutLocation: 'gym',
+    ownedEquipment: [...GYM_GEAR],
     lockedExercises: [],
     strengthPlan: ['goblet-squat', 'push-up', 'db-row', 'rdl', 'farmer-carry'],
     recoveryPlan: ['brisk-walk', 'hip-mobility'],
