@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Trash2, Shield, AlertTriangle, X, CheckCircle2, Circle } from 'lucide-react';
+import { Plus, Minus, Trash2, Shield, AlertTriangle, X, CheckCircle2, Circle } from 'lucide-react';
 import type { AppState, DrinkType } from '../types';
 import { DRINK_META, WATER_SCHEDULE_4L, activeTimeZone, dateKeyFor } from '../data/seed';
 import { alcoholFreeStreak, lastNDays } from '../utils/analytics';
@@ -13,6 +13,7 @@ const DRINK_TYPES = Object.keys(DRINK_META) as DrinkType[];
 
 export function DrinksTab({ state, updateState }: Props) {
   const [showAdd, setShowAdd] = useState(false);
+  const [quickQty, setQuickQty] = useState(1);
   const [type, setType] = useState<DrinkType>('water');
   const [count, setCount] = useState(1);
   const [volumeML, setVolumeML] = useState(500);
@@ -32,7 +33,8 @@ export function DrinksTab({ state, updateState }: Props) {
   const alcoholToday = todayDrinks.some((d) => d.isAlcohol && d.count > 0);
   const streak = alcoholFreeStreak(state.drinks, state.profile.startDate, tz);
 
-  const quickAdd = (t: DrinkType) => {
+  const quickAdd = (t: DrinkType, qtyOverride?: number) => {
+    const qty = Math.max(1, qtyOverride ?? quickQty);
     const meta = DRINK_META[t];
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -58,7 +60,7 @@ export function DrinksTab({ state, updateState }: Props) {
             id: `dr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
             date: now.toISOString(),
             type: t,
-            count: 1,
+            count: qty,
             volumeML: meta.defaultVolumeML,
             kcal: meta.defaultKcal,
             isAlcohol: meta.isAlcohol,
@@ -68,6 +70,16 @@ export function DrinksTab({ state, updateState }: Props) {
         ],
       };
     });
+    if (qtyOverride === undefined && quickQty !== 1) setQuickQty(1);
+  };
+
+  const updateDrinkCount = (id: string, delta: number) => {
+    updateState((prev) => ({
+      ...prev,
+      drinks: prev.drinks
+        .map((d) => (d.id === id ? { ...d, count: d.count + delta } : d))
+        .filter((d) => d.count > 0),
+    }));
   };
 
   const saveCustom = () => {
@@ -171,7 +183,7 @@ export function DrinksTab({ state, updateState }: Props) {
       <div className="card col" style={{ gap: 6 }}>
         <div className="row between">
           <h2 style={{ margin: 0 }}>4 L Hydration Schedule</h2>
-          <button className="btn btn-primary btn-sm" onClick={() => quickAdd('water')}>
+          <button className="btn btn-primary btn-sm" onClick={() => quickAdd('water', 1)}>
             +500 mL
           </button>
         </div>
@@ -200,11 +212,43 @@ export function DrinksTab({ state, updateState }: Props) {
 
       {/* Quick Add */}
       <div className="card col" style={{ gap: 10 }}>
-        <div className="row between">
+        <div className="row between" style={{ gap: 8 }}>
           <h2 style={{ margin: 0 }}>Quick Add</h2>
-          <button className="btn btn-sm" onClick={() => setShowAdd(true)}>
-            <Plus size={14} /> Custom
-          </button>
+          <div className="row" style={{ gap: 6 }}>
+            <div
+              className="row"
+              style={{
+                gap: 4,
+                background: 'var(--surface-2)',
+                border: '1px solid var(--border)',
+                borderRadius: 10,
+                padding: '2px 4px',
+              }}
+            >
+              <span className="small muted" style={{ paddingLeft: 4, fontSize: 11.5 }}>Qty</span>
+              <button
+                className="btn-ghost"
+                style={{ padding: 4 }}
+                disabled={quickQty <= 1}
+                onClick={() => setQuickQty((q) => Math.max(1, q - 1))}
+                aria-label="Decrease quick add quantity"
+              >
+                <Minus size={13} />
+              </button>
+              <strong style={{ minWidth: 16, textAlign: 'center', fontSize: 13 }}>{quickQty}</strong>
+              <button
+                className="btn-ghost"
+                style={{ padding: 4 }}
+                onClick={() => setQuickQty((q) => Math.min(20, q + 1))}
+                aria-label="Increase quick add quantity"
+              >
+                <Plus size={13} />
+              </button>
+            </div>
+            <button className="btn btn-sm" onClick={() => setShowAdd(true)}>
+              <Plus size={14} /> Custom
+            </button>
+          </div>
         </div>
         <div className="grid-2">
           {DRINK_TYPES.map((t) => {
@@ -220,8 +264,11 @@ export function DrinksTab({ state, updateState }: Props) {
                 }}
                 onClick={() => quickAdd(t)}
               >
-                <span style={{ fontSize: 13 }}>{m.label}</span>
-                <span className="small muted">{m.defaultVolumeML}mL</span>
+                <span style={{ fontSize: 13 }}>
+                  {quickQty > 1 ? `${quickQty}× ` : ''}
+                  {m.label}
+                </span>
+                <span className="small muted">{m.defaultVolumeML * quickQty}mL</span>
               </button>
             );
           })}
@@ -277,8 +324,8 @@ export function DrinksTab({ state, updateState }: Props) {
         <h2 style={{ margin: 0 }}>Today&apos;s Log</h2>
         {todayDrinks.length === 0 && <div className="muted">Nothing logged yet today.</div>}
         {todayDrinks.map((d) => (
-          <div key={d.id} className="habit-item row between">
-            <div className="col" style={{ gap: 2 }}>
+          <div key={d.id} className="habit-item row between" style={{ gap: 8 }}>
+            <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
               <strong style={{ fontSize: 14, color: d.isAlcohol ? 'var(--red)' : 'var(--text)' }}>
                 {d.count}× {DRINK_META[d.type].label}
               </strong>
@@ -286,15 +333,43 @@ export function DrinksTab({ state, updateState }: Props) {
                 {d.volumeML * d.count} mL · {d.kcal * d.count} kcal
                 {d.isAlcohol ? ' · alcohol' : ''}
                 {d.note ? ` · ${d.note}` : ''}
-              </span>
-            </div>
-            <div className="row">
-              <span className="small muted">
+                {' · '}
                 {new Date(d.date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
               </span>
+            </div>
+            <div className="row" style={{ gap: 4, flexShrink: 0 }}>
+              <div
+                className="row"
+                style={{
+                  gap: 2,
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 10,
+                  padding: '2px 3px',
+                }}
+              >
+                <button
+                  className="btn-ghost"
+                  style={{ padding: 5 }}
+                  onClick={() => updateDrinkCount(d.id, -1)}
+                  aria-label="Decrease quantity"
+                >
+                  <Minus size={13} />
+                </button>
+                <strong style={{ minWidth: 18, textAlign: 'center', fontSize: 13 }}>{d.count}</strong>
+                <button
+                  className="btn-ghost"
+                  style={{ padding: 5 }}
+                  onClick={() => updateDrinkCount(d.id, 1)}
+                  aria-label="Increase quantity"
+                >
+                  <Plus size={13} />
+                </button>
+              </div>
               <button
                 className="btn-ghost"
                 onClick={() => updateState((p) => ({ ...p, drinks: p.drinks.filter((x) => x.id !== d.id) }))}
+                aria-label="Delete drink"
               >
                 <Trash2 size={15} color="var(--muted)" />
               </button>
