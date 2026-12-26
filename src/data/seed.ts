@@ -19,7 +19,7 @@ export const SKINCARE_AM_OPTIONAL = 'Vitamin C serum (optional)';
 export const SKINCARE_PM = ['Cleanse', 'Treatment (retinoid/niacinamide)', 'Night Moisturizer'];
 
 export const WATER_SCHEDULE_4L: { time: string; label: string; ml: number; cumulativeML: number }[] = [
-  { time: '07:00', label: 'Wake-up / Pre-workout', ml: 500, cumulativeML: 500 },
+  { time: '06:45', label: 'Wake-up / Pre-workout', ml: 500, cumulativeML: 500 },
   { time: '08:00', label: 'Morning hydration (before coffee/tea)', ml: 500, cumulativeML: 1000 },
   { time: '10:30', label: 'Mid-morning refill', ml: 500, cumulativeML: 1500 },
   { time: '12:15', label: 'Pre-lunch glass (helps satiety)', ml: 500, cumulativeML: 2000 },
@@ -221,7 +221,7 @@ export function createInitialState(): AppState {
   yesterday.setHours(7, 30, 0, 0);
 
   return {
-    version: 3,
+    version: 4,
     theme: 'system',
     weightUnit: 'kg',
     waterGoalML: 4000,

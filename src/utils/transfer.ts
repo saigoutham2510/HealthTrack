@@ -14,14 +14,19 @@ export function loadState(): AppState {
     let habits = parsed.habits && parsed.habits.length > 0 ? [...parsed.habits] : base.habits;
     let waterGoalML = parsed.waterGoalML ?? base.waterGoalML;
 
-    // Automatic migration up to v3: 4L goal + 8 individual 500 mL water checklist blocks
-    if ((parsed.version ?? 1) < 3) {
+    // Automatic migration up to v4: 4L goal + 8 individual 500 mL water blocks (pre-workout at 06:45)
+    if ((parsed.version ?? 1) < 4) {
       if (waterGoalML < 4000) waterGoalML = 4000;
       const oldWaterIds = new Set(['habit-water-am', 'habit-water-mid', 'habit-water-pm', 'habit-water-eve']);
       habits = habits.filter((h) => !oldWaterIds.has(h.id));
       const newWaterBlocks = defaultHabits().filter((h) => h.kind === 'water');
       for (const wb of newWaterBlocks) {
-        if (!habits.some((h) => h.id === wb.id)) habits.push(wb);
+        const idx = habits.findIndex((h) => h.id === wb.id);
+        if (idx >= 0) {
+          habits[idx] = { ...habits[idx], startMinutes: wb.startMinutes, endMinutes: wb.endMinutes, details: wb.details };
+        } else {
+          habits.push(wb);
+        }
       }
       habits.sort((a, b) => a.startMinutes - b.startMinutes);
     }
@@ -29,7 +34,7 @@ export function loadState(): AppState {
     const migrated: AppState = {
       ...base,
       ...parsed,
-      version: 3,
+      version: 4,
       waterGoalML,
       profile: { ...base.profile, ...(parsed.profile ?? {}) },
       habits,
@@ -46,7 +51,7 @@ export function loadState(): AppState {
       mealPlan: parsed.mealPlan ?? [],
       wearables: parsed.wearables ?? [],
     };
-    if ((parsed.version ?? 1) < 3) saveState(migrated);
+    if ((parsed.version ?? 1) < 4) saveState(migrated);
     return migrated;
   } catch {
     return createInitialState();
