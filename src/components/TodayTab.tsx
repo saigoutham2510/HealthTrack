@@ -1083,8 +1083,8 @@ export function TodayTab({ state, updateState }: Props) {
 
             {/* Default BMI band list — tap a band to snap the marker to its mid-weight */}
             <div className="row between small muted" style={{ marginBottom: 6 }}>
-              <span>Tap a band or drag the dot to move your weight:</span>
-              <span className="muted" style={{ fontSize: 10 }}>Drag the dot left/right — the dot shows your BMI band</span>
+              <span>Drag the dot across the bands — see where you land:</span>
+              <span className="muted" style={{ fontSize: 10 }}>{bmiDragging ? 'Moving…' : 'Tap a band to jump to its mid-weight'}</span>
             </div>
             <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
               {BMI_BANDS.map((band) => {
@@ -1106,107 +1106,147 @@ export function TodayTab({ state, updateState }: Props) {
 
             <div
               ref={bmiContainerRef}
-              style={{ height: 220, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)' }}
+              style={{ height: 200, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)' }}
               onPointerDown={startBmiDrag}
             >
               {(() => {
                 const hM = state.profile.heightCm / 100;
                 const w = bmiDragKg;
                 const b = calcBMI(w, state.profile.heightCm);
+                const cat = b !== null ? bmiCategory(b) : '—';
                 const bmiMin = 14;
                 const bmiMax = 46;
                 const minW = bmiMin * hM * hM;
                 const maxW = bmiMax * hM * hM;
                 const span = maxW - minW;
-                const x = (kg: number) => ((kg - minW) / span) * 100;
-                const cx = Math.min(100, Math.max(0, x(w)));
-                const cy = b !== null ? 170 - ((b - bmiMin) / (bmiMax - bmiMin)) * 150 : 170;
+                const cx = Math.min(100, Math.max(0, ((w - minW) / span) * 100));
+                const labelCx = Math.min(92, Math.max(8, cx));
 
-                const bands = BMI_BANDS.map(({ lo, hi, label, soft }) => [lo, hi, label, soft] as const);
+                // Band boundary percentages across the [14, 46] BMI span
+                const p = (bmi: number) => ((bmi - bmiMin) / (bmiMax - bmiMin)) * 100;
+                const trackGradient = `linear-gradient(to right,
+                  var(--blue) 0% ${p(18.5)}%,
+                  var(--green) ${p(18.5)}% ${p(24.9)}%,
+                  var(--orange) ${p(24.9)}% ${p(29.9)}%,
+                  var(--red) ${p(29.9)}% ${p(34.9)}%,
+                  var(--red) ${p(34.9)}% ${p(39.9)}%,
+                  var(--red) ${p(39.9)}% 100%
+                )`;
 
                 return (
-                  <svg width="100%" height="180" viewBox="0 0 100 180" style={{ display: 'block' }} onPointerDown={startBmiDrag}>
-                    {bands.map(([lo, hi, label, color]) => {
-                      const yTop = 170 - ((hi - bmiMin) / (bmiMax - bmiMin)) * 150;
-                      const yBot = 170 - ((lo - bmiMin) / (bmiMax - bmiMin)) * 150;
-                      return (
-                        <rect
-                          key={label}
-                          x={0}
-                          y={yTop}
-                          width={100}
-                          height={yBot - yTop}
-                          fill={color}
-                          fillOpacity={0.14}
-                        />
-                      );
-                    })}
-                    {/* Axis ticks at BMI boundaries */}
-                    {[18.5, 24.9, 29.9, 34.9, 39.9].map((bmiTick) => {
-                      const kg = bmiTick * hM * hM;
-                      const px = x(kg);
-                      return (
-                        <g key={bmiTick}>
-                          <line x1={px} y1={170} x2={px} y2={176} stroke="var(--border)" strokeWidth={1} />
-                          <text x={px} y={162} textAnchor="middle" fill="var(--muted)" fontSize={9}>
-                            {toDisplayWeight(kg, state.weightUnit).toFixed(0)}
-                          </text>
-                        </g>
-                      );
-                    })}
-                    {/* Draggable weight marker */}
-                    <line x1={cx} y1={10} x2={cx} y2={180} stroke="var(--accent)" strokeWidth={3} strokeDasharray="6 4" />
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={7}
-                      fill="var(--accent)"
-                      stroke="white"
-                      strokeWidth={2.5}
-                      style={{ cursor: bmiDragging ? 'grabbing' : 'grab' }}
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        startBmiDrag(e as unknown as React.PointerEvent);
+                  <>
+                    {/* Horizontal band track: Underweight → Obesity III */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        top: 90,
+                        height: 32,
+                        borderRadius: 16,
+                        background: trackGradient,
+                        border: '1px solid var(--border)',
                       }}
                     />
-                    <text
-                      x={cx}
-                      y={22}
-                      textAnchor="middle"
-                      fill="var(--accent)"
-                      fontSize={11}
-                      fontWeight={800}
+                    {/* Movable progress label that follows the thumb left/right */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: `${labelCx}%`,
+                        top: 34,
+                        transform: 'translateX(-50%)',
+                        background: 'rgba(255,255,255,0.92)',
+                        border: '1px solid var(--border)',
+                        borderRadius: 10,
+                        padding: '6px 10px',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: 'var(--accent)',
+                        whiteSpace: 'nowrap',
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                        zIndex: 5,
+                        pointerEvents: 'none',
+                      }}
                     >
-                      {w.toFixed(1)} {state.weightUnit} · BMI {b?.toFixed(1) ?? '—'}
-                    </text>
-                    {/* Band labels on right edge */}
-                    {bands.map(([lo, hi, label]) => {
-                      const yMid = 170 - (((lo + hi) / 2 - bmiMin) / (bmiMax - bmiMin)) * 150;
-                      return (
-                        <text
-                          key={label}
-                          x={96}
-                          y={yMid}
-                          textAnchor="end"
-                          fill="var(--muted)"
-                          fontSize={9}
-                        >
-                          {label}
-                        </text>
-                      );
-                    })}
-                  </svg>
+                      {w.toFixed(1)} {state.weightUnit} · BMI {b?.toFixed(1) ?? '—'} · {cat}
+                    </div>
+                    {/* Draggable thumb dot sitting on the track */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: `${cx}%`,
+                        top: 106,
+                        width: 18,
+                        height: 18,
+                        borderRadius: 50,
+                        background: 'var(--accent)',
+                        border: '2.5px solid white',
+                        transform: 'translate(-50%, -50%)',
+                        cursor: bmiDragging ? 'grabbing' : 'grab',
+                        zIndex: 10,
+                        boxShadow: '0 2px 6px rgba(0,0,0,0.18)',
+                      }}
+                      onPointerDown={(e: React.PointerEvent) => {
+                        e.stopPropagation();
+                        startBmiDrag(e);
+                      }}
+                    />
+                    {/* Band name ticks along the bottom of the track */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        bottom: 10,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        padding: '0 10px',
+                      }}
+                    >
+                      {BMI_BANDS.map((band) => {
+                        const loPct = p(band.lo);
+                        const hiPct = p(band.hi);
+                        const mid = (loPct + hiPct) / 2;
+                        return (
+                          <span
+                            key={band.label}
+                            style={{ position: 'absolute', left: `${mid}%`, transform: 'translateX(-50%)', fontSize: 9, color: 'var(--muted)' }}
+                          >
+                            {band.label}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </>
                 );
               })()}
             </div>
 
-            <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+            <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 8, marginBottom: 2 }}>
               <span>
-                Moving weight: {formatWeight(bmiDragKg, state.weightUnit)} → BMI{' '}
-                <strong>{calcBMI(bmiDragKg, state.profile.heightCm)?.toFixed(1) ?? '—'}</strong>
+                {formatWeight(bmiDragKg, state.weightUnit)} → BMI{' '}
+                <strong>
+                  {calcBMI(bmiDragKg, state.profile.heightCm)?.toFixed(1) ?? '—'}
+                </strong>{' '}
+                ·{' '}
+                {bmiCategory(calcBMI(bmiDragKg, state.profile.heightCm) ?? 0)}
               </span>
               <span>
-                {bmiDragKg > latest.weightKg ? '+' : ''}{(bmiDragKg - latest.weightKg).toFixed(1)} vs current
+                {(bmiDragKg - (latest?.weightKg ?? 0)) > 0 ? '+' : ''}{(
+                  bmiDragKg - (latest?.weightKg ?? 0)
+                ).toFixed(1)} vs current
+              </span>
+            </div>
+            <div className="row small muted" style={{ justifyContent: 'center', marginBottom: 6 }}>
+              <span>
+                Healthy range:{' '}
+                <strong>
+                  {toDisplayWeight(18.5 * (state.profile.heightCm / 100) ** 2, state.weightUnit).toFixed(0)}
+                  –{' '}
+                  {toDisplayWeight(24.9 * (state.profile.heightCm / 100) ** 2, state.weightUnit).toFixed(0)}{' '}
+                  {state.weightUnit}
+                </strong>{' '}
+                (BMI 18.5–24.9)
               </span>
             </div>
           </div>
