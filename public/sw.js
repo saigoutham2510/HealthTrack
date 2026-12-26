@@ -1,5 +1,6 @@
-// Keep this in sync with src/version.ts APP_VERSION — bump both on each release
-const CACHE = 'healthtrack-v56';
+// Default cache name; overwritten by GitHub Actions workflow at build time
+// to match the commit-count version (healthtrack-v56, v57, …).
+const CACHE = 'healthtrack-v0';
 const SHELL = [
   './',
   './index.html',

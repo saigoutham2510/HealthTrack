@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -21,18 +21,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Auto-increment version (commit count)
+      - name: Generate build version (commit count)
         id: version
         run: |
           VERSION=$(git rev-list --count HEAD)
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "export const APP_VERSION = '${VERSION}'" > src/version.ts
           sed -i "s/healthtrack-v[0-9]*/healthtrack-v${VERSION}/" public/sw.js
-          git config user.name "saigoutham2510"
-          git config user.email "gsaigouthamreddy@gmail.com"
-          git add src/version.ts public/sw.js
-          git commit -m "chore: bump version to v${VERSION}" || true
-          git push origin main || true
 
       - name: Setup Node
         uses: actions/setup-node@v4
