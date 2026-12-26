@@ -77,6 +77,11 @@ export default function App() {
     };
   }, []);
 
+  // Scroll to top when switching tabs so the new tab starts at the top
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab]);
+
   // Apply System / Light / Dark theme
   useEffect(() => {
     const apply = () => {
