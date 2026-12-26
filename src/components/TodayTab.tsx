@@ -1185,8 +1185,11 @@ export function TodayTab({ state, updateState }: Props) {
                         cursor: bmiDragging ? 'grabbing' : 'grab',
                         zIndex: 10,
                         boxShadow: '0 2px 6px rgba(0,0,0,0.18)',
+                        touchAction: 'none',
+                        userSelect: 'none',
                       }}
                       onPointerDown={(e: React.PointerEvent) => {
+                        e.preventDefault();
                         e.stopPropagation();
                         startBmiDrag(e);
                       }}
