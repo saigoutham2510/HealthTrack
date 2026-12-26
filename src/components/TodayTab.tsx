@@ -23,7 +23,6 @@ import {
   Footprints,
   Moon,
   Shield,
-  Zap,
   Download,
   Plus,
   Trash2,
@@ -34,7 +33,6 @@ import {
 } from 'lucide-react';
 import type {
   AppState,
-  EnergyLevel,
   EquipmentTag,
   HabitBlock,
   HabitKind,
@@ -181,9 +179,6 @@ export function TodayTab({ state, updateState }: Props) {
   const proteinByWeightG = Math.max(80, Math.round(currentWeightKg * state.profile.proteinMinGPerKg));
   const proteinMinFloorG = Math.max(80, Math.round(state.profile.targetWeightKg * state.profile.proteinMinGPerKg));
   const proteinPct = Math.min(1, todayProteinG / proteinByWeightG);
-
-  // Daily Sleep & Energy Check-in
-  const checkIn = state.dailyCheckIns?.[todayKey] ?? { dateKey: todayKey };
 
   // Monthly local backup reminder (30+ days since last backup or start date)
   const backupRefIso = state.lastBackupAt ?? `${state.profile.startDate}T00:00:00Z`;
@@ -466,19 +461,6 @@ export function TodayTab({ state, updateState }: Props) {
         mealLogs: {
           ...(prev.mealLogs ?? {}),
           [todayKey]: existing.filter((m) => m.id !== mealId),
-        },
-      };
-    });
-  };
-
-  const updateCheckIn = (patch: Partial<{ sleepHours: number; energy: EnergyLevel; note: string }>) => {
-    updateState((prev) => {
-      const cur = prev.dailyCheckIns?.[todayKey] ?? { dateKey: todayKey };
-      return {
-        ...prev,
-        dailyCheckIns: {
-          ...(prev.dailyCheckIns ?? {}),
-          [todayKey]: { ...cur, ...patch, dateKey: todayKey },
         },
       };
     });
@@ -857,51 +839,6 @@ export function TodayTab({ state, updateState }: Props) {
             </div>
           )}
         </div>
-      </div>
-
-      {/* Quick Sleep & Energy Check-in */}
-      <div className="card col" style={{ gap: 8 }}>
-        <div className="row between">
-          <div className="row" style={{ gap: 6 }}>
-            <Moon size={15} color="var(--purple)" />
-            <h2 style={{ margin: 0, fontSize: 15 }}>Sleep &amp; Energy</h2>
-          </div>
-          <span className="small muted">
-            {checkIn.sleepHours ? `${checkIn.sleepHours}h` : 'Sleep —'} ·{' '}
-            {checkIn.energy ? `${checkIn.energy[0].toUpperCase() + checkIn.energy.slice(1)} energy` : 'Energy —'}
-          </span>
-        </div>
-        <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-          {[5.5, 6, 6.5, 7, 7.5, 8, 9].map((h) => (
-            <button
-              key={h}
-              className={`chip ${checkIn.sleepHours === h ? 'active' : ''}`}
-              style={{ padding: '4px 9px', fontSize: 11.5 }}
-              onClick={() => updateCheckIn({ sleepHours: h })}
-            >
-              {h}h
-            </button>
-          ))}
-        </div>
-        <div className="row" style={{ gap: 6 }}>
-          {(['low', 'medium', 'high'] as EnergyLevel[]).map((lvl) => (
-            <button
-              key={lvl}
-              className={`chip ${checkIn.energy === lvl ? 'active' : ''}`}
-              style={{ flex: 1, justifyContent: 'center', padding: '5px 8px', fontSize: 12 }}
-              onClick={() => updateCheckIn({ energy: lvl })}
-            >
-              <Zap size={12} /> {lvl[0].toUpperCase() + lvl.slice(1)}
-            </button>
-          ))}
-        </div>
-        <input
-          className="input"
-          style={{ padding: '7px 10px', fontSize: 12.5 }}
-          placeholder="Optional note (e.g. salty dinner, sore legs, late night)"
-          value={checkIn.note ?? ''}
-          onChange={(e) => updateCheckIn({ note: e.target.value })}
-        />
       </div>
 
       {/* One-Field Weight Logger */}

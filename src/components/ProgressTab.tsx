@@ -449,9 +449,9 @@ export function ProgressTab({ state, updateState }: Props) {
               .map((k) => (state.mealLogs?.[k] ?? []).reduce((s, m) => s + m.proteinG, 0))
               .filter((g) => g > 0);
             const avgProteinG = proteinDays.length ? Math.round(proteinDays.reduce((a, b) => a + b, 0) / proteinDays.length) : null;
-            const sleepDays = last7Keys
-              .map((k) => state.dailyCheckIns?.[k]?.sleepHours)
-              .filter((h): h is number => typeof h === 'number' && h > 0);
+            const sleepDays = state.wearables
+              .filter((w) => last7Set.has(w.dateKey) && typeof w.sleepHours === 'number' && w.sleepHours > 0)
+              .map((w) => w.sleepHours as number);
             const avgSleepH = sleepDays.length ? sleepDays.reduce((a, b) => a + b, 0) / sleepDays.length : null;
 
             const plannedPace = (state.profile.paceMinKgPerWeek + state.profile.paceMaxKgPerWeek) / 2;
@@ -513,11 +513,11 @@ export function ProgressTab({ state, updateState }: Props) {
                     </span>
                   </div>
                   <div className="tile">
-                    <span className="tile-label">7-Day Avg Sleep</span>
+                    <span className="tile-label">7-Day WHOOP Sleep</span>
                     <span className="tile-value" style={{ fontSize: 15 }}>
                       {avgSleepH !== null ? `${avgSleepH.toFixed(1)} h` : '—'}
                     </span>
-                    <span className="tile-sub">Target 7–8 h / night</span>
+                    <span className="tile-sub">From WHOOP / Health import</span>
                   </div>
                 </div>
               </div>
