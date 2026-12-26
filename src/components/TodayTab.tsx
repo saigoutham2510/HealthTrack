@@ -1041,31 +1041,24 @@ export function TodayTab({ state, updateState }: Props) {
           const nextWeekTargetKg = Math.max(target, currentWeightKg - midPace);
 
           return (
-            <div
-              className="col"
-              style={{
-                gap: 6,
-                background: 'var(--surface-2)',
-                border: `1px solid ${isOnPace ? 'color-mix(in srgb, var(--green) 35%, var(--border))' : 'color-mix(in srgb, var(--orange) 35%, var(--border))'}`,
-                borderRadius: 12,
-                padding: '10px 12px',
-              }}
-            >
-              <div className="row between" style={{ gap: 8 }}>
-                <div className="col" style={{ gap: 1 }}>
+            <div className={`pace-card ${isOnPace ? 'on-pace' : 'behind'}`}>
+              <div className="row between" style={{ gap: 8, alignItems: 'flex-start' }}>
+                <div className="col" style={{ gap: 2 }}>
                   <span className="tile-label">Target Pace Weight Today</span>
-                  <strong style={{ fontSize: 16 }}>
-                    {formatWeight(paceMidKg, state.weightUnit)}{' '}
-                    <span className="small muted" style={{ fontWeight: 500 }}>
-                      (zone {toDisplayWeight(paceFastKg, state.weightUnit).toFixed(1)}–{toDisplayWeight(paceSlowKg, state.weightUnit).toFixed(1)} {state.weightUnit})
+                  <div className="row" style={{ gap: 6, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: 18, fontVariantNumeric: 'tabular-nums' }}>
+                      {formatWeight(paceMidKg, state.weightUnit)}
+                    </strong>
+                    <span className="small muted" style={{ fontSize: 12 }}>
+                      zone {toDisplayWeight(paceFastKg, state.weightUnit).toFixed(1)}–{toDisplayWeight(paceSlowKg, state.weightUnit).toFixed(1)} {state.weightUnit}
                     </span>
-                  </strong>
+                  </div>
                 </div>
-                <span className="pill" style={{ background: statusBg, color: statusColor, whiteSpace: 'nowrap' }}>
+                <span className="pill" style={{ background: statusBg, color: statusColor }}>
                   {statusLabel}
                 </span>
               </div>
-              <div className="row between small muted" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <div className="pace-card-meta">
                 <span>
                   {diffKg <= 0
                     ? `${toDisplayWeight(Math.abs(diffKg), state.weightUnit).toFixed(2)} ${state.weightUnit} ahead of ${midPace.toFixed(2)} kg/wk pace`
