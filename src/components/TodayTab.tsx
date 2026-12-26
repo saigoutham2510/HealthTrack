@@ -136,6 +136,11 @@ export function TodayTab({ state, updateState }: Props) {
     return () => clearInterval(id);
   }, [medRunning]);
 
+  // Scroll to top when opening or closing a graph within this tab
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeGraph]);
+
   const now = new Date();
   const tz = activeTimeZone(state.profile);
   const realTodayKey = dateKeyFor(now, tz);
