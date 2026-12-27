@@ -1454,6 +1454,9 @@ export function TodayTab({ state, updateState }: Props) {
                         const cx = xForTs(new Date(p.date).getTime());
                         const cy = yFor(p.weightKg);
                         const isHovered = hoveredWeightIdx === i;
+                        // Pace weight at this point's date for the selected pace
+                        const ts = new Date(p.date).getTime();
+                        const paceW = paceChoice !== 'none' && paceStartKg > targetKg ? paceLineAt(ts, paceChoice === 'fast' ? maxPace : paceChoice === 'slow' ? minPace : midPace) : null;
                         return (
                           <g key={p.id} onMouseOver={() => setHoveredWeightIdx(i)} onMouseOut={() => setHoveredWeightIdx(null)}>
                             <circle
@@ -1465,10 +1468,26 @@ export function TodayTab({ state, updateState }: Props) {
                               strokeWidth={2}
                               cursor="pointer"
                             />
-                            {isHovered && (
-                              <foreignObject x={cx - 55} y={cy - 40} width="110" height="30">
+                            {isHovered && paceW !== null && (
+                              <foreignObject x={cx - 60} y={cy - 45} width="130" height="44">
+                                <div style={{ padding: '4px 8px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 11, color: 'var(--text)', boxShadow: '0 2px 8px rgba(0,0,0,0.15)', whiteSpace: 'nowrap', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                  <div>{fmtTick(ts)}</div>
+                                  <div style={{ display: 'flex', gap: 8 }}>
+                                    <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{toDisplayWeight(p.weightKg, state.weightUnit).toFixed(1)} {state.weightUnit}</span>
+                                    <span style={{ color: 'var(--muted)', fontSize: 10 }}>Actual</span>
+                                    <span style={{ color: 'var(--green)', fontWeight: 700 }}>{toDisplayWeight(paceW, state.weightUnit).toFixed(1)} {state.weightUnit}</span>
+                                    <span style={{ color: 'var(--muted)', fontSize: 10 }}>Pace</span>
+                                  </div>
+                                  <div style={{ fontSize: 10, color: p.weightKg <= paceW ? 'var(--green)' : 'var(--orange)' }}>
+                                    {p.weightKg <= paceW ? 'On or ahead of pace' : 'Behind pace by ' + toDisplayWeight(p.weightKg - paceW, state.weightUnit).toFixed(1) + ' ' + state.weightUnit}
+                                  </div>
+                                </div>
+                              </foreignObject>
+                            )}
+                            {isHovered && paceW === null && (
+                              <foreignObject x={cx - 55} y={cy - 30} width="110" height="26">
                                 <div style={{ padding: '4px 8px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 11, color: 'var(--text)', boxShadow: '0 2px 8px rgba(0,0,0,0.15)', whiteSpace: 'nowrap' }}>
-                                  {fmtTick(new Date(p.date).getTime())} · {toDisplayWeight(p.weightKg, state.weightUnit).toFixed(1)} {state.weightUnit}
+                                  {fmtTick(ts)} · {toDisplayWeight(p.weightKg, state.weightUnit).toFixed(1)} {state.weightUnit}
                                 </div>
                               </foreignObject>
                             )}
