@@ -62,6 +62,7 @@ import {
 import { RECIPES } from '../data/recipes';
 import { exportJSONBackup } from '../utils/transfer';
 import { PlateVisual } from './PlateVisual';
+import { FoodDictionary } from './FoodDictionary';
 import {
   bmiCategory,
   bmiNextMilestone,
@@ -111,6 +112,8 @@ export function TodayTab({ state, updateState }: Props) {
   } | null>(null);
   const [customMealTitle, setCustomMealTitle] = useState('');
   const [customMealProtein, setCustomMealProtein] = useState('');
+  const [customMealCarbs, setCustomMealCarbs] = useState('');
+  const [customMealFat, setCustomMealFat] = useState('');
   const [customMealKcal, setCustomMealKcal] = useState('');
   const [showProteinQuick, setShowProteinQuick] = useState(false);
   const [workoutOverrides, setWorkoutOverrides] = useState<Record<string, ExerciseOverride>>({});
@@ -352,11 +355,22 @@ export function TodayTab({ state, updateState }: Props) {
 
   const defaultMealSpec = (
     block: HabitBlock
-  ): { meal: MealType; proteinG: number; kcal: number } => {
+  ): {
+    meal: MealType;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+    fiberG: number;
+    sugarG: number;
+    sodiumMg: number;
+    kcal: number;
+  } => {
     const lower = block.title.toLowerCase();
-    if (lower.includes('breakfast')) return { meal: 'breakfast', proteinG: 35, kcal: 420 };
-    if (lower.includes('dinner')) return { meal: 'dinner', proteinG: 40, kcal: 480 };
-    return { meal: 'lunch', proteinG: 45, kcal: 550 };
+    if (lower.includes('breakfast'))
+      return { meal: 'breakfast', proteinG: 35, carbsG: 45, fatG: 14, fiberG: 6, sugarG: 8, sodiumMg: 400, kcal: 420 };
+    if (lower.includes('dinner'))
+      return { meal: 'dinner', proteinG: 40, carbsG: 40, fatG: 16, fiberG: 8, sugarG: 6, sodiumMg: 500, kcal: 480 };
+    return { meal: 'lunch', proteinG: 45, carbsG: 50, fatG: 18, fiberG: 10, sugarG: 10, sodiumMg: 600, kcal: 550 };
   };
 
   const buildWorkoutSession = (
@@ -471,6 +485,11 @@ export function TodayTab({ state, updateState }: Props) {
                 meal: spec.meal,
                 title: block.title,
                 proteinG: spec.proteinG,
+                carbsG: spec.carbsG,
+                fatG: spec.fatG,
+                fiberG: spec.fiberG,
+                sugarG: spec.sugarG,
+                sodiumMg: spec.sodiumMg,
                 kcal: spec.kcal,
               },
             ];
@@ -569,6 +588,11 @@ export function TodayTab({ state, updateState }: Props) {
                 meal: spec.meal,
                 title: block.title,
                 proteinG: spec.proteinG,
+                carbsG: spec.carbsG,
+                fatG: spec.fatG,
+                fiberG: spec.fiberG,
+                sugarG: spec.sugarG,
+                sodiumMg: spec.sodiumMg,
                 kcal: spec.kcal,
               },
             ];
@@ -633,6 +657,11 @@ export function TodayTab({ state, updateState }: Props) {
     meal: MealType,
     title: string,
     proteinG: number,
+    carbsG: number,
+    fatG: number,
+    fiberG: number,
+    sugarG: number,
+    sodiumMg: number,
     kcal: number,
     recipeId?: string,
     habitBlockId?: string
@@ -653,6 +682,11 @@ export function TodayTab({ state, updateState }: Props) {
             meal,
             title: title.trim(),
             proteinG: Math.max(0, Math.round(proteinG)),
+            carbsG: Math.max(0, Math.round(carbsG)),
+            fatG: Math.max(0, Math.round(fatG)),
+            fiberG: Math.max(0, Math.round(fiberG)),
+            sugarG: Math.max(0, Math.round(sugarG)),
+            sodiumMg: Math.max(0, Math.round(sodiumMg)),
             kcal: Math.max(0, Math.round(kcal)),
             recipeId,
           },
@@ -969,7 +1003,21 @@ export function TodayTab({ state, updateState }: Props) {
               {doneCount} done · {skippedCount} skipped · {pendingCount} left
             </div>
             <div className="row small" style={{ color: 'var(--orange)', fontWeight: 700, gap: 4 }}>
-              <Flame size={14} /> Streak {streak.current} d (best {streak.longest} d)
+              <span style={{ background: 'var(--orange-soft)', borderRadius: 6, padding: '1px 6px', fontSize: 11 }}>
+                <Flame size={12} />
+              </span>
+              Streak {streak.current} d (best {streak.longest} d)
+              <button
+                className="btn-ghost"
+                style={{ padding: 2, marginLeft: 6 }}
+                onClick={() => {
+                  const nowIso = new Date().toISOString();
+                  exportJSONBackup({ ...state, lastBackupAt: nowIso });
+                  updateState((p) => ({ ...p, lastBackupAt: nowIso, backupDismissedUntil: undefined }));
+                }}
+              >
+                <Download size={12} color="var(--accent)" />
+              </button>
             </div>
           </div>
         </div>
@@ -1070,21 +1118,21 @@ export function TodayTab({ state, updateState }: Props) {
                 <button
                   className="chip"
                   style={{ fontSize: 11.5, padding: '4px 8px' }}
-                  onClick={() => logMeal('snack', 'Whey / 4 Boiled Eggs', 25, 160)}
+                  onClick={() => logMeal('snack', 'Whey / 4 Boiled Eggs', 25, 3, 8, 1, 1, 200, 160)}
                 >
                   +25g Whey / Eggs
                 </button>
                 <button
                   className="chip"
                   style={{ fontSize: 11.5, padding: '4px 8px' }}
-                  onClick={() => logMeal('breakfast', 'Telugu High-Protein Breakfast', 35, 420)}
+                  onClick={() => logMeal('breakfast', 'Telugu High-Protein Breakfast', 35, 45, 14, 6, 8, 400, 420)}
                 >
                   +35g Breakfast
                 </button>
                 <button
                   className="chip"
                   style={{ fontSize: 11.5, padding: '4px 8px' }}
-                  onClick={() => logMeal('lunch', 'Telugu Chicken / Fish Meal', 45, 520)}
+                  onClick={() => logMeal('lunch', 'Telugu Chicken / Fish Meal', 45, 52, 18, 10, 10, 600, 520)}
                 >
                   +45g Chicken / Fish
                 </button>
@@ -1111,6 +1159,24 @@ export function TodayTab({ state, updateState }: Props) {
                   type="number"
                   inputMode="numeric"
                   style={{ flex: 1, padding: '6px 8px', fontSize: 12 }}
+                  placeholder="Carb g"
+                  value={customMealCarbs}
+                  onChange={(e) => setCustomMealCarbs(e.target.value)}
+                />
+                <input
+                  className="input"
+                  type="number"
+                  inputMode="numeric"
+                  style={{ flex: 1, padding: '6px 8px', fontSize: 12 }}
+                  placeholder="Fat g"
+                  value={customMealFat}
+                  onChange={(e) => setCustomMealFat(e.target.value)}
+                />
+                <input
+                  className="input"
+                  type="number"
+                  inputMode="numeric"
+                  style={{ flex: 1, padding: '6px 8px', fontSize: 12 }}
                   placeholder="kcal"
                   value={customMealKcal}
                   onChange={(e) => setCustomMealKcal(e.target.value)}
@@ -1120,11 +1186,25 @@ export function TodayTab({ state, updateState }: Props) {
                   style={{ padding: '6px 9px', fontSize: 11.5 }}
                   onClick={() => {
                     const p = Number(customMealProtein) || 0;
+                    const c = Number(customMealCarbs) || 0;
+                    const f = Number(customMealFat) || 0;
                     const k = Number(customMealKcal) || 0;
                     if (!customMealTitle.trim() && p === 0) return;
-                    logMeal('snack', customMealTitle.trim() || 'Protein Item', p, k);
+                    logMeal(
+                      'snack',
+                      customMealTitle.trim() || 'Protein Item',
+                      p,
+                      c,
+                      f,
+                      0,
+                      0,
+                      0,
+                      k
+                    );
                     setCustomMealTitle('');
                     setCustomMealProtein('');
+                    setCustomMealCarbs('');
+                    setCustomMealFat('');
                     setCustomMealKcal('');
                   }}
                 >
@@ -1163,6 +1243,8 @@ export function TodayTab({ state, updateState }: Props) {
           )}
         </div>
       </div>
+
+      <FoodDictionary state={state} updateState={updateState} />
 
       {/* One-Field Weight Logger */}
       <div className="card col" style={{ gap: 10 }}>
@@ -2702,7 +2784,7 @@ export function TodayTab({ state, updateState }: Props) {
                                   style={{ fontSize: 11, padding: '4px 8px' }}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    logMeal(mealKind, r.title, r.proteinG, r.kcal, r.id, block.id);
+                                    logMeal(mealKind, r.title, r.proteinG, 0, 0, 0, 0, 0, r.kcal, r.id, block.id);
                                   }}
                                 >
                                   <Plus size={11} /> {r.title.split('(')[0].trim()} ({r.proteinG}g)
@@ -2731,6 +2813,24 @@ export function TodayTab({ state, updateState }: Props) {
                                 type="number"
                                 inputMode="numeric"
                                 style={{ flex: 1, padding: '6px 8px', fontSize: 12 }}
+                                placeholder="Carb g"
+                                value={customMealCarbs}
+                                onChange={(e) => setCustomMealCarbs(e.target.value)}
+                              />
+                              <input
+                                className="input"
+                                type="number"
+                                inputMode="numeric"
+                                style={{ flex: 1, padding: '6px 8px', fontSize: 12 }}
+                                placeholder="Fat g"
+                                value={customMealFat}
+                                onChange={(e) => setCustomMealFat(e.target.value)}
+                              />
+                              <input
+                                className="input"
+                                type="number"
+                                inputMode="numeric"
+                                style={{ flex: 1, padding: '6px 8px', fontSize: 12 }}
                                 placeholder="kcal"
                                 value={customMealKcal}
                                 onChange={(e) => setCustomMealKcal(e.target.value)}
@@ -2741,18 +2841,27 @@ export function TodayTab({ state, updateState }: Props) {
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   const p = Number(customMealProtein) || 0;
+                                  const c = Number(customMealCarbs) || 0;
+                                  const f = Number(customMealFat) || 0;
                                   const k = Number(customMealKcal) || 0;
                                   if (!customMealTitle.trim() && p === 0) return;
                                   logMeal(
                                     mealKind,
                                     customMealTitle.trim() || `Custom ${mealKind}`,
                                     p,
+                                    c,
+                                    f,
+                                    0,
+                                    0,
+                                    0,
                                     k,
                                     undefined,
                                     block.id
                                   );
                                   setCustomMealTitle('');
                                   setCustomMealProtein('');
+                                  setCustomMealCarbs('');
+                                  setCustomMealFat('');
                                   setCustomMealKcal('');
                                 }}
                               >
@@ -3189,3 +3298,4 @@ export function TodayTab({ state, updateState }: Props) {
     </div>
   );
 }
+

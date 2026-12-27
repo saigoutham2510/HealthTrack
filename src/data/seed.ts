@@ -88,9 +88,73 @@ export const DRINK_META: Record<
   },
 };
 
-export const SKINCARE_AM = ['Cleanse', 'Moisturize', 'SPF 30+'];
+export const SKINCARE_AM = ['Cleanse', 'Vitamin C serum', 'Moisturize', 'SPF 30+'];
 export const SKINCARE_AM_OPTIONAL = 'Vitamin C serum (optional)';
 export const SKINCARE_PM = ['Cleanse', 'Treatment (retinoid/niacinamide)', 'Night Moisturizer'];
+
+/** Additional targeted skincare concerns with recommendations and wait times. */
+export const SKINCARE_CONCERNS: { name: string; wait: string; tip: string; category: 'pore' | 'under-eye' | 'general' }[] = [
+  {
+    name: 'Close pores (cold water splash)',
+    wait: 'Splash 10–15 times after cleansing',
+    tip: 'Cold water temporarily tightens pores; follow with toner',
+    category: 'pore',
+  },
+  {
+    name: 'Pore-minimizing toner (niacinamide)',
+    wait: 'Wait 30–60 sec to absorb',
+    tip: '2–5% niacinamide helps regulate sebum and refine pore appearance',
+    category: 'pore',
+  },
+  {
+    name: 'Clay mask (1–2x week)',
+    wait: 'Leave on 10 min, then rinse',
+    tip: 'Use only on T-zone or oily areas; don’t over-dry',
+    category: 'pore',
+  },
+  {
+    name: 'Under-eye cream (caffeine + peptides)',
+    wait: 'Pat gently, do not rub',
+    tip: 'Ring finger only; apply before moisturizer',
+    category: 'under-eye',
+  },
+  {
+    name: 'Vitamin C serum (under-eye)',
+    wait: 'Wait 1–2 min before moisturizer',
+    tip: 'Brightens darkness over time; use AM only',
+    category: 'under-eye',
+  },
+  {
+    name: 'Cold spoon or eye mask',
+    wait: '1–2 min under each eye',
+    tip: 'Reduces puffiness and constricts blood vessels',
+    category: 'under-eye',
+  },
+  {
+    name: 'Dark spots (vitamin C + niacinamide)',
+    wait: 'Apply AM, wait 1–2 min before SPF',
+    tip: 'Hyperpigmentation from sun/acne; vitamin C fades spots over 8–12 weeks',
+    category: 'general',
+  },
+  {
+    name: 'White patches under beard',
+    wait: 'Gently exfoliate 2x week',
+    tip: 'Could be dry skin or fungal; use moisturizer, see dermatologist if spreading',
+    category: 'general',
+  },
+  {
+    name: 'Face bloating after alcohol',
+    wait: 'Cold compress 5–10 min',
+    tip: 'Alcohol dehydrates then causes water retention; drink water, reduce salt, elevate head while sleeping',
+    category: 'general',
+  },
+  {
+    name: 'White flakes under beard (dandruff)',
+    wait: 'Wash 2–3x week with anti-dandruff shampoo',
+    tip: 'Seborrheic dermatitis from yeast overgrowth; use zinc pyrithione or ketoconazole shampoo, moisturize beard',
+    category: 'general',
+  },
+];
 
 export const WATER_SCHEDULE_4L: {
   time: string;
@@ -390,5 +454,6 @@ export function createInitialState(): AppState {
     readingLogs: {},
     weeklySnapshots: [],
     wearables: [],
+    fastings: [],
   };
 }

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Sun, Dumbbell, UtensilsCrossed, Droplets, TrendingUp, Settings } from 'lucide-react';
 import type { AppState } from './types';
 import { loadState, saveState } from './utils/transfer';
+import { APP_VERSION } from './version';
 import { buildAutoWeeklySnapshots, formatMinutes, isScheduledOn } from './utils/analytics';
 import { TodayTab } from './components/TodayTab';
 import { WorkoutsTab } from './components/WorkoutsTab';
@@ -59,6 +60,7 @@ export default function App() {
   });
   const [tab, setTab] = useState<Tab>('today');
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [newVersion, setNewVersion] = useState<string | null>(null);
   const firedRef = useRef<Set<string>>(new Set());
   const stateRef = useRef<AppState>(state);
   const snapshotTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -93,6 +95,16 @@ export default function App() {
     setState(s);
     snapshotTimer.current = null;
   }, []);
+
+  // Detect new app version deployed and show update banner (runs once on mount)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const savedVersion = localStorage.getItem('healthtrack_app_version');
+    if (savedVersion && savedVersion !== APP_VERSION) {
+      setNewVersion(APP_VERSION);
+    }
+    localStorage.setItem('healthtrack_app_version', APP_VERSION);
+  });
 
   const updateState = (fn: (prev: AppState) => AppState) => {
     setState((prev) => {
@@ -145,6 +157,10 @@ export default function App() {
       const now = new Date();
       const mins = now.getHours() * 60 + now.getMinutes();
       const dayTag = now.toISOString().slice(0, 10);
+      // Clear fired keys from previous days so notifications fire again daily
+      for (const key of firedRef.current) {
+        if (!key.startsWith(dayTag + '-')) firedRef.current.delete(key);
+      }
       for (const h of state.habits) {
         if (!h.notify || !isScheduledOn(h, now)) continue;
         const preKey = `${dayTag}-${h.id}-pre`;
@@ -154,9 +170,11 @@ export default function App() {
           new Notification(`In 5 min: ${h.title}`, {
             body: `${formatMinutes(h.startMinutes)}–${formatMinutes(h.endMinutes)} · ${h.details}`,
           });
+          if ('vibrate' in navigator) navigator.vibrate?.([150, 100, 150]);
         } else if (mins === h.startMinutes && !firedRef.current.has(startKey)) {
           firedRef.current.add(startKey);
           new Notification(h.title, { body: `Starting now. ${h.details}` });
+          if ('vibrate' in navigator) navigator.vibrate?.([150, 100, 150]);
         }
       }
     };
@@ -205,6 +223,34 @@ export default function App() {
             </button>
           </div>
           <div className="small muted">{storageError}</div>
+        </div>
+      )}
+      {newVersion && (
+        <div
+          className="card col"
+          style={{
+            gap: 8,
+            background: 'var(--blue-soft)',
+            borderColor: 'var(--blue)',
+            marginBottom: 12,
+          }}
+        >
+          <div className="row between">
+            <strong style={{ fontSize: 13.5 }}>New Version Available</strong>
+            <button
+              className="btn btn-sm"
+              style={{ padding: '3px 8px', fontSize: 11 }}
+              onClick={() => {
+                setNewVersion(null);
+                window.location.reload();
+              }}
+            >
+              Update
+            </button>
+          </div>
+          <div className="small muted">
+            HealthTrack v{newVersion} is ready. Tap Update to refresh.
+          </div>
         </div>
       )}
       <main>

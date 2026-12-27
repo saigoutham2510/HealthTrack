@@ -6,3 +6,12 @@ dist/
 # OS / Editor
 .DS_Store
 *.local
+
+# HealthTrack backups & exports (never commit — these contain user data)
+*Backup*
+*backup*
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+*.csv

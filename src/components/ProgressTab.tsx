@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import {
-  Share2,
+import { Share2,
   Calculator,
   Sparkles,
   Activity,
@@ -13,10 +12,15 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import type { AppState } from '../types';
+import { NutritionDashboard } from './NutritionDashboard';
+import { FastingTracker } from './FastingTracker';
+import { BodyMeasurementChart } from './BodyMeasurementChart';
+import { MealPlanGenerator } from './MealPlanGenerator';
+import { WeightLossCalculator } from './WeightLossCalculator';
 import {
   SKINCARE_AM,
-  SKINCARE_AM_OPTIONAL,
   SKINCARE_PM,
+  SKINCARE_CONCERNS,
   activeTimeZone,
   dateKeyFor,
 } from '../data/seed';
@@ -268,12 +272,12 @@ export function ProgressTab({ state, updateState }: Props) {
   const renderWeightChart = () => {
     if (points.length === 0)
       return <div className="muted">Log your weight on the Today tab to see the trend.</div>;
-    const W = 340;
-    const H = 198;
-    const padL = 44;
-    const padR = 18;
-    const padT = 22;
-    const padB = 34;
+    const W = 360;
+    const H = 210;
+    const padL = 48;
+    const padR = 20;
+    const padT = 24;
+    const padB = 40;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -383,9 +387,9 @@ export function ProgressTab({ state, updateState }: Props) {
             </span>
           </div>
         )}
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 208 }}>
-          {/* Horizontal grid lines + Y-axis labels */}
-          {[maxY, midY, minY].map((val, idx) => {
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 220 }}>
+          {/* Y-axis grid lines (5 lines for clearer reference) */}
+          {[maxY, midY, minY, (minY + maxY) / 4, (3 * (minY + maxY)) / 4].map((val, idx) => {
             const y = yFor(val);
             return (
               <g key={idx}>
@@ -396,18 +400,39 @@ export function ProgressTab({ state, updateState }: Props) {
                   y2={y}
                   stroke="var(--border)"
                   strokeWidth="1"
+                  strokeDasharray="3 3"
                 />
-                <text x={padL - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="var(--muted)">
+                <text
+                  x={padL - 6}
+                  y={y + 3}
+                  textAnchor="end"
+                  fontSize="9"
+                  fill="var(--muted)"
+                >
                   {val.toFixed(1)}
                 </text>
               </g>
             );
           })}
-          <text x={padL - 6} y={12} textAnchor="end" fontSize="9" fill="var(--muted)">
+          <text x={padL - 6} y={14} textAnchor="end" fontSize="9" fill="var(--muted)">
             {state.weightUnit}
           </text>
 
-          {/* Target-pace reference trendline */}
+          {/* Target weight line (blue dashed) */}
+          {targetDisp >= minY && targetDisp <= maxY && (
+            <line
+              x1={padL}
+              x2={W - padR}
+              y1={yFor(targetDisp)}
+              y2={yFor(targetDisp)}
+              stroke="var(--blue)"
+              strokeWidth="1.5"
+              strokeDasharray="6 4"
+              opacity="0.75"
+            />
+          )}
+
+          {/* Target-pace reference trendline (green dashed, no blur) */}
           {endDays >= 1 && (
             <line
               x1={paceX1}
@@ -416,25 +441,15 @@ export function ProgressTab({ state, updateState }: Props) {
               y2={Math.min(H - padB, Math.max(padT, paceY2))}
               stroke="var(--green)"
               strokeWidth="1.5"
-              strokeDasharray="4 4"
-              opacity="0.75"
+              strokeDasharray="5 5"
+              opacity="0.8"
             />
           )}
 
-          {/* Target weight line */}
-          {targetDisp >= minY && targetDisp <= maxY && (
-            <line
-              x1={padL}
-              x2={W - padR}
-              y1={yFor(targetDisp)}
-              y2={yFor(targetDisp)}
-              stroke="var(--green)"
-              strokeDasharray="4 4"
-            />
-          )}
+          {/* Daily weight line (muted, clear) */}
+          <path d={dailyPath} fill="none" stroke="var(--muted)" strokeWidth="1.4" opacity="0.5" />
 
-          {/* Lines */}
-          <path d={dailyPath} fill="none" stroke="var(--muted)" strokeWidth="1.6" opacity="0.65" />
+          {/* Rolling average line (accent, prominent, no blur) */}
           <path
             d={avgPath}
             fill="none"
@@ -448,6 +463,8 @@ export function ProgressTab({ state, updateState }: Props) {
             const cx = xForTs(p.ts);
             const cy = yFor(toDisplayWeight(p.kg, state.weightUnit));
             const isSelected = i === activeIdx;
+            const showLabel =
+              plotted.length <= 8 || i === 0 || i === plotted.length - 1 || isSelected;
             return (
               <g
                 key={p.dateKey}
@@ -457,17 +474,20 @@ export function ProgressTab({ state, updateState }: Props) {
                 <circle
                   cx={cx}
                   cy={cy}
-                  r={isSelected ? 5 : 3.5}
-                  fill={isSelected ? 'var(--accent)' : 'var(--text)'}
+                  r={isSelected ? 5 : 3}
+                  fill={isSelected ? 'var(--accent)' : 'var(--surface-2)'}
+                  stroke={isSelected ? 'var(--accent)' : 'var(--muted)'}
+                  strokeWidth={isSelected ? 2.5 : 1.5}
+                  filter={isSelected ? 'url(#glow)' : undefined}
                 />
-                {(plotted.length <= 8 || i === 0 || i === plotted.length - 1 || isSelected) && (
+                {showLabel && (
                   <text
                     x={cx}
-                    y={cy - 9}
+                    y={cy - 10}
                     textAnchor="middle"
-                    fontSize="9.5"
+                    fontSize="9"
                     fontWeight="700"
-                    fill="var(--text)"
+                    fill="var(--muted)"
                   >
                     {toDisplayWeight(p.kg, state.weightUnit).toFixed(1)}
                   </text>
@@ -476,7 +496,7 @@ export function ProgressTab({ state, updateState }: Props) {
             );
           })}
 
-          {/* X-axis Daily Date & Month ticks */}
+          {/* X-axis line */}
           <line
             x1={padL}
             x2={W - padR}
@@ -494,15 +514,15 @@ export function ProgressTab({ state, updateState }: Props) {
                   x1={x}
                   x2={x}
                   y1={H - padB}
-                  y2={H - padB + 4}
+                  y2={H - padB + 5}
                   stroke="var(--muted)"
-                  strokeWidth="1"
+                  strokeWidth="1.2"
                 />
                 <text
                   x={x}
-                  y={H - 12}
+                  y={H - 16}
                   textAnchor={anchor}
-                  fontSize={dayKeys.length <= 8 ? '8.5' : '9.5'}
+                  fontSize={dayKeys.length <= 8 ? '9' : '10'}
                   fill="var(--muted)"
                   fontWeight="600"
                 >
@@ -567,6 +587,9 @@ export function ProgressTab({ state, updateState }: Props) {
               <span style={{ color: 'var(--green)', fontWeight: 600 }}>╌ Target pace</span>
             </div>
           </div>
+
+          {/* Nutrition & Water Dashboard */}
+          <NutritionDashboard state={state} updateState={updateState} />
 
           {/* Smart Weekly Insights & Milestone ETA */}
           {(() => {
@@ -1218,11 +1241,14 @@ export function ProgressTab({ state, updateState }: Props) {
                 ? [
                     {
                       name: SKINCARE_AM[0],
-                      wait: 'No wait (0–30 sec) · apply moisturizer while lightly damp',
+                      wait: 'Pat dry, leave skin slightly damp',
                     },
-                    { name: SKINCARE_AM[1], wait: 'Wait 1–2 min to absorb before SPF' },
-                    { name: SKINCARE_AM[2], wait: 'Apply ~15 min before going outdoors' },
-                    { name: SKINCARE_AM_OPTIONAL, wait: 'Wait 30–60 sec until dry to the touch' },
+                    { name: SKINCARE_AM[1], wait: 'Wait 30–60 sec until dry to the touch' },
+                    {
+                      name: SKINCARE_AM[2],
+                      wait: 'Apply to slightly damp skin',
+                    },
+                    { name: SKINCARE_AM[3], wait: 'Apply ~15 min before going outdoors' },
                   ]
                 : [
                     {
@@ -1337,6 +1363,51 @@ export function ProgressTab({ state, updateState }: Props) {
             })()}
           </div>
 
+          {/* Targeted Skincare Concerns */}
+          <div className="card col" style={{ gap: 8 }}>
+            <div className="row between">
+              <h2 style={{ margin: 0 }}>Targeted Concerns</h2>
+              <span className="small muted">Optional add-ons</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+              {SKINCARE_CONCERNS.map((c) => (
+                <div
+                  key={c.name}
+                  className="tile"
+                  style={{
+                    borderLeft: `4px solid ${
+                      c.category === 'pore'
+                        ? 'var(--green)'
+                        : c.category === 'under-eye'
+                        ? 'var(--purple)'
+                        : 'var(--orange)'
+                    }`,
+                  }}
+                >
+                  <div className="row between small" style={{ marginBottom: 3 }}>
+                    <span style={{ fontWeight: 700 }}>{c.name}</span>
+                    <span className="badge" style={{ fontSize: 10 }}>
+                      {c.category === 'pore'
+                        ? 'Pores'
+                        : c.category === 'under-eye'
+                          ? 'Under-Eye'
+                          : 'General'}
+                    </span>
+                  </div>
+                  <span className="muted" style={{ fontSize: 10.5 }}>
+                    {c.wait}
+                  </span>
+                  <span className="small muted" style={{ fontSize: 10, marginTop: 2, display: 'block' }}>
+                    💡 {c.tip}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <FastingTracker state={state} updateState={updateState} />
+          <BodyMeasurementChart state={state} updateState={updateState} />
+          <MealPlanGenerator state={state} updateState={updateState} />
+          <WeightLossCalculator state={state} />
           <div className="card col" style={{ gap: 8 }}>
             <div className="row">
               <Stethoscope size={18} color="var(--red)" />

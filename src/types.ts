@@ -17,6 +17,17 @@ export type EquipmentTag =
   | 'mat';
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
+export type FastingType = '12:12' | '14:10' | '16:8' | '18:6' | '20:4' | '23:1' | 'custom';
+
+export interface FastingEntry {
+  id: string;
+  dateKey: string; // YYYY-MM-DD
+  type: FastingType;
+  startMinutes: number; // minutes from midnight
+  endMinutes?: number; // minutes from midnight, null if active
+  completed: boolean;
+}
+
 export type HabitKind =
   | 'strength'
   | 'recovery'
@@ -173,6 +184,11 @@ export interface MealLogEntry {
   meal: MealType;
   title: string;
   proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+  sugarG: number;
+  sodiumMg: number;
   kcal: number;
   recipeId?: string;
 }
@@ -232,4 +248,5 @@ export interface AppState {
   lastBackupAt?: string; // ISO
   backupDismissedUntil?: string; // YYYY-MM-DD
   wearables: WearableMetric[];
+  fastings: FastingEntry[];
 }

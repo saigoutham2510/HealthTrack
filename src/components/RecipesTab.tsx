@@ -142,6 +142,11 @@ export function RecipesTab({ state, updateState }: Props) {
       meal: logMeal,
       title: logging.title,
       proteinG: logging.proteinG,
+      carbsG: 0,
+      fatG: 0,
+      fiberG: 0,
+      sugarG: 0,
+      sodiumMg: 0,
       kcal: logging.kcal,
       recipeId: logging.id,
     };

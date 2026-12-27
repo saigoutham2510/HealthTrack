@@ -417,6 +417,10 @@ export function SettingsModal({ state, updateState, onClose, fullPage = false }:
           using
           <strong>Restore JSON Backup</strong> below.
         </div>
+        <div className="small muted" style={{ padding: '0 12px 12px 12px', color: 'var(--blue)' }}>
+          📱 On iPhone: save your backup to Files / iCloud Drive so your data is safe even if you
+          clear Safari data or get a new device.
+        </div>
       </div>
 
       {/* Backup & Export */}

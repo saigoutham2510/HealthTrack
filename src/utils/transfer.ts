@@ -131,9 +131,8 @@ export function toCSV(headers: string[], rows: (string | number | boolean)[][]):
 }
 
 export function exportJSONBackup(state: AppState): void {
-  const today = dateKeyFor(new Date());
   downloadFile(
-    `HealthTrack-Backup-${today}.json`,
+    'HealthTrack-Backup.json',
     JSON.stringify(state, null, 2),
     'application/json'
   );
