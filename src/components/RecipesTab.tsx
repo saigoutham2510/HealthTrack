@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Shuffle, Plus, Wand2, Trash2, X, Sparkles, Share2, Utensils } from 'lucide-react';
 import type {
   AppState,
@@ -44,16 +44,20 @@ export function RecipesTab({ state, updateState }: Props) {
   const [steps, setSteps] = useState('');
   const [tip, setTip] = useState('');
 
-  const allRecipes: Recipe[] = [...state.customRecipes, ...RECIPES];
-  const allowed = allowedDiets(diet);
-  const filtered = allRecipes.filter(
-    (r) =>
-      allowed.has(r.diet) &&
-      (meal === 'all' || r.mealType === meal) &&
-      (!search.trim() ||
-        r.title.toLowerCase().includes(search.toLowerCase()) ||
-        r.ingredients.some((i) => i.toLowerCase().includes(search.toLowerCase())) ||
-        r.hairNutrients.some((n) => n.toLowerCase().includes(search.toLowerCase())))
+  const allRecipes = useMemo(() => [...state.customRecipes, ...RECIPES], [state.customRecipes]);
+  const allowed = useMemo(() => allowedDiets(diet), [diet]);
+  const filtered = useMemo(
+    () =>
+      allRecipes.filter(
+        (r) =>
+          allowed.has(r.diet) &&
+          (meal === 'all' || r.mealType === meal) &&
+          (!search.trim() ||
+            r.title.toLowerCase().includes(search.toLowerCase()) ||
+            r.ingredients.some((i) => i.toLowerCase().includes(search.toLowerCase())) ||
+            r.hairNutrients.some((n) => n.toLowerCase().includes(search.toLowerCase())))
+      ),
+    [allRecipes, allowed, meal, search]
   );
 
   const shuffleMealPlan = () => {

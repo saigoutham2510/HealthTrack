@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   CheckCheck,
@@ -147,14 +147,23 @@ export function TodayTab({ state, updateState }: Props) {
     window.scrollTo(0, 0);
   }, [activeGraph]);
 
+  // now changes every render intentionally (current time)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const now = new Date();
   const tz = activeTimeZone(state.profile);
   const realTodayKey = dateKeyFor(now, tz);
   const isToday = dayOffset === 0;
-  const selectedDate = isToday
-    ? now
-    : new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 12, 0, 0);
-  const todayKey = isToday ? realTodayKey : dateKeyFor(selectedDate, tz);
+  const selectedDate = useMemo(
+    () =>
+      isToday
+        ? now
+        : new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 12, 0, 0),
+    [isToday, now, dayOffset]
+  );
+  const todayKey = useMemo(
+    () => (isToday ? realTodayKey : dateKeyFor(selectedDate, tz)),
+    [isToday, realTodayKey, selectedDate, tz]
+  );
   const entryIso = () => (isToday ? new Date().toISOString() : selectedDate.toISOString());
 
   const nowMinutes = (() => {
@@ -174,9 +183,13 @@ export function TodayTab({ state, updateState }: Props) {
     return now.getHours() * 60 + now.getMinutes();
   })();
 
-  const todaysBlocks = state.habits
-    .filter((h) => isScheduledOn(h, selectedDate))
-    .sort((a, b) => a.startMinutes - b.startMinutes);
+  const todaysBlocks = useMemo(
+    () =>
+      state.habits
+        .filter((h) => isScheduledOn(h, selectedDate))
+        .sort((a, b) => a.startMinutes - b.startMinutes),
+    [state.habits, selectedDate]
+  );
 
   const doneCount = todaysBlocks.filter(
     (h) => getHabitStatus(state, h.id, todayKey) === 'done'

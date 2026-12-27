@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Share2,
   Calculator,
@@ -54,7 +54,10 @@ export function ProgressTab({ state, updateState }: Props) {
   const [weekOffset, setWeekOffset] = useState(0);
 
   // Calculator state
-  const latestWeight = [...state.weights].sort((a, b) => a.date.localeCompare(b.date)).slice(-1)[0];
+  const latestWeight = useMemo(
+    () => [...state.weights].sort((a, b) => a.date.localeCompare(b.date)).slice(-1)[0],
+    [state.weights]
+  );
   const latestMeas = state.measurements[0];
   const [calcHeight, setCalcHeight] = useState(String(state.profile.heightCm));
   const [calcWeight, setCalcWeight] = useState(
@@ -76,11 +79,11 @@ export function ProgressTab({ state, updateState }: Props) {
   const [wearMsg, setWearMsg] = useState<string | null>(null);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
 
-  const tz = activeTimeZone(state.profile);
+  const tz = useMemo(() => activeTimeZone(state.profile), [state.profile]);
   const todayKey = dateKeyFor(new Date(), tz);
-  const allPoints = weightSeries(state.weights, tz);
+  const allPoints = useMemo(() => weightSeries(state.weights, tz), [state.weights, tz]);
   const cutoffTs = range === 0 ? 0 : Date.now() - range * 86400_000;
-  const points = allPoints.filter((p) => p.ts >= cutoffTs);
+  const points = useMemo(() => allPoints.filter((p) => p.ts >= cutoffTs), [allPoints, cutoffTs]);
 
   // Adherence
   const days30 = lastNDays(30);
@@ -147,12 +150,24 @@ export function ProgressTab({ state, updateState }: Props) {
   // Calculators
   const hNum = Number(calcHeight) || 0;
   const wNum = Number(calcWeight) || 0;
-  const bmi = calcBMI(wNum, hNum);
-  const [healthyLow, healthyHigh] = healthyWeightRange(hNum || 173);
-  const rmr = hNum > 0 && wNum > 0 ? calcRMR(wNum, hNum, state.profile.age, state.profile.sex) : 0;
-  const tdee = rmr * state.profile.activityFactor;
-  const calLow = calcCalorieTarget(tdee, rmr, state.profile.deficitMaxKcal);
-  const calHigh = calcCalorieTarget(tdee, rmr, state.profile.deficitMinKcal);
+  const bmi = useMemo(() => calcBMI(wNum, hNum), [wNum, hNum]);
+  const [healthyLow, healthyHigh] = useMemo(() => healthyWeightRange(hNum || 173), [hNum]);
+  const rmr = useMemo(
+    () => (hNum > 0 && wNum > 0 ? calcRMR(wNum, hNum, state.profile.age, state.profile.sex) : 0),
+    [wNum, hNum, state.profile.age, state.profile.sex]
+  );
+  const tdee = useMemo(
+    () => rmr * state.profile.activityFactor,
+    [rmr, state.profile.activityFactor]
+  );
+  const calLow = useMemo(
+    () => calcCalorieTarget(tdee, rmr, state.profile.deficitMaxKcal),
+    [tdee, rmr, state.profile.deficitMaxKcal]
+  );
+  const calHigh = useMemo(
+    () => calcCalorieTarget(tdee, rmr, state.profile.deficitMinKcal),
+    [tdee, rmr, state.profile.deficitMinKcal]
+  );
   const toCm = (v: string) => {
     const n = Number(v) || 0;
     return measUnit === 'in' ? n * 2.54 : n;
@@ -160,11 +175,14 @@ export function ProgressTab({ state, updateState }: Props) {
   const waistNum = toCm(waist);
   const neckNum = toCm(neck);
   const hipsNum = toCm(hips);
-  const whtr = waistNum > 0 && hNum > 0 ? waistNum / hNum : null;
-  const bodyFat =
-    waistNum > 0 && neckNum > 0 && hNum > 0
-      ? calcNavyBodyFat(state.profile.sex, hNum, neckNum, waistNum, hipsNum)
-      : null;
+  const whtr = useMemo(() => (waistNum > 0 && hNum > 0 ? waistNum / hNum : null), [waistNum, hNum]);
+  const bodyFat = useMemo(
+    () =>
+      waistNum > 0 && neckNum > 0 && hNum > 0
+        ? calcNavyBodyFat(state.profile.sex, hNum, neckNum, waistNum, hipsNum)
+        : null,
+    [waistNum, neckNum, hNum, state.profile.sex, hipsNum]
+  );
 
   const saveMeasurement = () => {
     if (waistNum <= 0) return;

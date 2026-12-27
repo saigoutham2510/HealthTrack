@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Lock,
   Unlock,
@@ -112,12 +112,17 @@ export function WorkoutsTab({ state, updateState }: Props) {
     return () => clearInterval(id);
   }, [timerRunning]);
 
-  const lockedSet = new Set(state.lockedExercises);
-  const ownedSet = new Set<EquipmentTag>(['bodyweight', ...state.ownedEquipment]);
+  const lockedSet = useMemo(() => new Set(state.lockedExercises), [state.lockedExercises]);
+  const ownedSet = useMemo(
+    () => new Set<EquipmentTag>(['bodyweight', ...state.ownedEquipment]),
+    [state.ownedEquipment]
+  );
   const planIDs = dayType === 'strength' ? state.strengthPlan : state.recoveryPlan;
-  const plan = planIDs
-    .map((id) => EXERCISES.find((e) => e.id === id))
-    .filter((e): e is Exercise => Boolean(e && e.dayType === dayType));
+  const plan = useMemo(() => {
+    return planIDs
+      .map((id) => EXERCISES.find((e) => e.id === id))
+      .filter((e): e is Exercise => Boolean(e && e.dayType === dayType));
+  }, [planIDs, dayType]);
 
   const switchLocation = (loc: WorkoutLocation) => {
     const preset = loc === 'gym' ? [...GYM_GEAR] : [...HOME_GEAR];
