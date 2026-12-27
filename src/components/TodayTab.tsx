@@ -1287,7 +1287,7 @@ export function TodayTab({ state, updateState }: Props) {
                 </button>
               ))}
             </div>
-            <div style={{ height: 220, width: '100%', borderRadius: 10, border: '1px solid var(--border)', overflow: 'hidden', position: 'relative' }}>
+            <div style={{ height: 230, width: '100%', borderRadius: 10, border: '1px solid var(--border)', overflow: 'hidden', position: 'relative', background: 'var(--surface)' }}>
               {(() => {
                 let pts = sortedWeights;
                 if (weightRange !== 0) {
@@ -1336,53 +1336,119 @@ export function TodayTab({ state, updateState }: Props) {
                   firstTs + (i / Math.max(tickCount - 1, 1)) * (lastTs - firstTs)
                 );
 
-                // Target pace line (chosen speed) from the first logged weight down toward the goal
-                const pacePerWeek =
-                  paceChoice === 'fast'
-                    ? state.profile.paceMaxKgPerWeek
-                    : paceChoice === 'slow'
-                      ? state.profile.paceMinKgPerWeek
-                      : (state.profile.paceMinKgPerWeek + state.profile.paceMaxKgPerWeek) / 2;
-                const pacePerDay = pacePerWeek / 7;
+                // Target pace zone: slow (min) to fast (max) weekly loss boundaries from start weight
+                const minPace = state.profile.paceMinKgPerWeek;
+                const maxPace = state.profile.paceMaxKgPerWeek;
+                const midPace = (minPace + maxPace) / 2;
+                const pacePerDay = (pw: number) => pw / 7;
                 const paceStartKg = pts[0].weightKg;
-                let paceLine = null;
-                if (paceChoice !== 'none' && paceStartKg > targetKg && pacePerDay > 0) {
-                  const daysToTarget = (paceStartKg - targetKg) / pacePerDay;
-                  const paceEndTs = Math.min(firstTs + daysToTarget * 86400_000, showEndTs);
-                  const paceEndKg = Math.max(targetKg, paceStartKg - pacePerDay * (paceEndTs - firstTs) / 86400_000);
-                  paceLine = (
-                    <line
-                      x1={xForTs(firstTs)}
-                      y1={yFor(paceStartKg)}
-                      x2={xForTs(paceEndTs)}
-                      y2={yFor(paceEndKg)}
-                      stroke="var(--green)"
-                      strokeWidth={2}
-                      strokeDasharray="5 4"
-                      opacity="0.85"
-                    />
-                  );
+                const paceLineAt = (ts: number, pw: number) => {
+                  const days = Math.max(0, (ts - firstTs) / 86400_000);
+                  return Math.max(targetKg, paceStartKg - pacePerDay(pw) * days);
+                };
+
+                // Build slow→fast pace zone polygon (slow line up to end, fast line back to start)
+                const zoneEndTs = Math.min(firstTs + ((paceStartKg - targetKg) / pacePerDay(maxPace)) * 86400_000, showEndTs);
+                const zonePts = [28, yFor(paceLineAt(firstTs, minPace))];
+                for (let i = 0; i <= 6; i++) {
+                  const ts = firstTs + (i / 6) * (zoneEndTs - firstTs);
+                  zonePts.push(xForTs(ts), yFor(paceLineAt(ts, minPace)));
                 }
+                for (let i = 6; i >= 0; i--) {
+                  const ts = firstTs + (i / 6) * (zoneEndTs - firstTs);
+                  zonePts.push(xForTs(ts), yFor(paceLineAt(ts, maxPace)));
+                }
+                zonePts.push(28, yFor(paceLineAt(firstTs, maxPace)));
+
+                const paceLine =
+                  paceChoice !== 'none' && paceStartKg > targetKg
+                    ? (
+                        <>
+                          {/* Target pace zone band (slow → fast) */}
+                          <polyline points={zonePts.join(' ')} fill="var(--green-soft)" stroke="none" opacity="0.35" />
+                          {/* Slow pace boundary */}
+                          <line
+                            x1={xForTs(firstTs)}
+                            y1={yFor(paceLineAt(firstTs, minPace))}
+                            x2={xForTs(zoneEndTs)}
+                            y2={yFor(paceLineAt(zoneEndTs, minPace))}
+                            stroke="var(--green)"
+                            strokeWidth={1.5}
+                            strokeDasharray="3 3"
+                            opacity="0.6"
+                          />
+                          {/* Fast pace boundary */}
+                          <line
+                            x1={xForTs(firstTs)}
+                            y1={yFor(paceLineAt(firstTs, maxPace))}
+                            x2={xForTs(zoneEndTs)}
+                            y2={yFor(paceLineAt(zoneEndTs, maxPace))}
+                            stroke="var(--green)"
+                            strokeWidth={1.5}
+                            strokeDasharray="3 3"
+                            opacity="0.6"
+                          />
+                          {/* Mid pace line (selected speed) */}
+                          <line
+                            x1={xForTs(firstTs)}
+                            y1={yFor(paceLineAt(firstTs, midPace))}
+                            x2={xForTs(zoneEndTs)}
+                            y2={yFor(paceLineAt(zoneEndTs, midPace))}
+                            stroke="var(--green)"
+                            strokeWidth={2.5}
+                            strokeDasharray="6 4"
+                          />
+                          <text
+                            x={xForTs(zoneEndTs) - 2}
+                            y={Math.max(18, yFor(paceLineAt(zoneEndTs, midPace)) - 4)}
+                            textAnchor="end"
+                            fill="var(--green)"
+                            fontSize="8"
+                            fontWeight={700}
+                          >
+                            Target pace
+                          </text>
+                        </>
+                      )
+                    : null;
 
                 const dailyPath = pts
                   .map((p) => `${xForTs(new Date(p.date).getTime()).toFixed(1)},${yFor(p.weightKg).toFixed(1)}`)
                   .join(' ');
 
+                // Filled area under the actual weight line down to minKg baseline
+                const areaPts = [`28,160`, ...dailyPath.split(' '), `100,160`];
+
                 return (
                   <div style={{ padding: 12 }}>
-                    <svg width="100%" height="190" viewBox="0 0 100 190" style={{ display: 'block' }}>
-                      {/* Y-axis weight grid lines */}
+                    <svg width="100%" height="200" viewBox="0 0 100 200" style={{ display: 'block' }}>
+                      <defs>
+                        <linearGradient id="weightGrad" x1="0" x2="0" y1="0" y2="1">
+                          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.25" />
+                          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
+                        </linearGradient>
+                      </defs>
+
+                      {/* Horizontal grid lines (full width, subtle) */}
                       {yGrid.map((kg, i) => (
                         <g key={i}>
-                          <line x1={28} x2={100} y1={yFor(kg)} y2={yFor(kg)} stroke="var(--border)" strokeWidth={1} opacity="0.5" />
+                          <line x1={28} x2={100} y1={yFor(kg)} y2={yFor(kg)} stroke="var(--border)" strokeWidth={1} opacity="0.35" />
                           <text x={24} y={yFor(kg) + 3} textAnchor="end" fill="var(--muted)" fontSize={8}>
                             {toDisplayWeight(kg, state.weightUnit).toFixed(0)}
                           </text>
                         </g>
                       ))}
+
+                      {/* Target pace zone + lines */}
                       {paceLine}
+
+                      {/* Filled area under actual weight line */}
+                      <polyline points={areaPts.join(' ')} fill="url(#weightGrad)" stroke="none" />
+
                       {/* Actual weight line */}
-                      <polyline points={dailyPath} fill="none" stroke="var(--accent)" strokeWidth={3} strokeLinecap="round" />
+                      <polyline points={dailyPath} fill="none" stroke="var(--accent)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+
+                      {/* Weight points */}
                       {pts.map((p) => (
                         <circle
                           key={p.id}
@@ -1394,9 +1460,27 @@ export function TodayTab({ state, updateState }: Props) {
                           strokeWidth={2}
                         />
                       ))}
+
+                      {/* Highlight current (last) point */}
+                      <circle
+                        cx={xForTs(new Date(pts[n - 1].date).getTime())}
+                        cy={yFor(pts[n - 1].weightKg)}
+                        r={5.5}
+                        fill="none"
+                        stroke="var(--accent)"
+                        strokeWidth={3}
+                        opacity="0.9"
+                      />
+                      <circle
+                        cx={xForTs(new Date(pts[n - 1].date).getTime())}
+                        cy={yFor(pts[n - 1].weightKg)}
+                        r={2}
+                        fill="var(--accent)"
+                      />
+
                       <text
                         x={100}
-                        y={Math.min(178, Math.max(14, yFor(pts[n - 1].weightKg) - 10))}
+                        y={Math.min(188, Math.max(14, yFor(pts[n - 1].weightKg) - 10))}
                         textAnchor="end"
                         fontSize="9"
                         fill="var(--accent)"
@@ -1407,7 +1491,7 @@ export function TodayTab({ state, updateState }: Props) {
                       <text x={100} y={22} textAnchor="end" fill="var(--muted)" fontSize={8}>
                         {toDisplayWeight(maxKg, state.weightUnit).toFixed(0)}
                       </text>
-                      <text x={100} y={178} textAnchor="end" fill="var(--muted)" fontSize={8}>
+                      <text x={100} y={188} textAnchor="end" fill="var(--muted)" fontSize={8}>
                         {toDisplayWeight(minKg, state.weightUnit).toFixed(0)}
                       </text>
                     </svg>
@@ -1428,7 +1512,7 @@ export function TodayTab({ state, updateState }: Props) {
                       {paceChoice !== 'none' && (
                         <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ display: 'inline-block', width: 12, height: 0, borderTop: '3px dashed var(--green)' }} />
-                          {paceChoice[0].toUpperCase() + paceChoice.slice(1)} pace
+                          {paceChoice[0].toUpperCase() + paceChoice.slice(1)} pace zone
                         </span>
                       )}
                       <span>
