@@ -103,6 +103,7 @@ export function TodayTab({ state, updateState }: Props) {
   const [activeGraph, setActiveGraph] = useState<'bmi' | 'weight' | null>(null);
   const [paceChoice, setPaceChoice] = useState<'mid' | 'fast' | 'slow' | 'none'>('mid');
   const [weightRange, setWeightRange] = useState<7 | 30 | 90 | 0>(0);
+  const [hoveredWeightIdx, setHoveredWeightIdx] = useState<number | null>(null);
   const [customMealTitle, setCustomMealTitle] = useState('');
   const [customMealProtein, setCustomMealProtein] = useState('');
   const [customMealKcal, setCustomMealKcal] = useState('');
@@ -1449,17 +1450,31 @@ export function TodayTab({ state, updateState }: Props) {
                       <polyline points={dailyPath} fill="none" stroke="var(--accent)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
 
                       {/* Weight points */}
-                      {pts.map((p) => (
-                        <circle
-                          key={p.id}
-                          cx={xForTs(new Date(p.date).getTime())}
-                          cy={yFor(p.weightKg)}
-                          r={3.5}
-                          fill="var(--accent)"
-                          stroke="white"
-                          strokeWidth={2}
-                        />
-                      ))}
+                      {pts.map((p, i) => {
+                        const cx = xForTs(new Date(p.date).getTime());
+                        const cy = yFor(p.weightKg);
+                        const isHovered = hoveredWeightIdx === i;
+                        return (
+                          <g key={p.id} onMouseOver={() => setHoveredWeightIdx(i)} onMouseOut={() => setHoveredWeightIdx(null)}>
+                            <circle
+                              cx={cx}
+                              cy={cy}
+                              r={isHovered ? 5 : 3.5}
+                              fill="var(--accent)"
+                              stroke="white"
+                              strokeWidth={2}
+                              cursor="pointer"
+                            />
+                            {isHovered && (
+                              <foreignObject x={cx - 55} y={cy - 40} width="110" height="30">
+                                <div style={{ padding: '4px 8px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 11, color: 'var(--text)', boxShadow: '0 2px 8px rgba(0,0,0,0.15)', whiteSpace: 'nowrap' }}>
+                                  {fmtTick(new Date(p.date).getTime())} · {toDisplayWeight(p.weightKg, state.weightUnit).toFixed(1)} {state.weightUnit}
+                                </div>
+                              </foreignObject>
+                            )}
+                          </g>
+                        );
+                      })}
 
                       {/* Highlight current (last) point */}
                       <circle
