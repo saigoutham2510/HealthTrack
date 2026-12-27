@@ -75,7 +75,14 @@ export function PlateVisual({
         role="img"
         aria-label={`Visual Telugu ${meal} plate ratio: 50% veggies, 30% lean protein, 15% smart carbs, 5% measured fat`}
       >
-        <circle cx="122" cy="120" r="106" fill="var(--surface)" stroke="var(--border)" strokeWidth="3" />
+        <circle
+          cx="122"
+          cy="120"
+          r="106"
+          fill="var(--surface)"
+          stroke="var(--border)"
+          strokeWidth="3"
+        />
         <circle cx="122" cy="120" r="96" fill="var(--surface-2)" />
 
         {/* 50% Veggies */}
@@ -121,7 +128,14 @@ export function PlateVisual({
         </text>
 
         {/* 30% label */}
-        <text x="166" y="84" textAnchor="middle" fill="var(--accent)" fontSize="15" fontWeight="800">
+        <text
+          x="166"
+          y="84"
+          textAnchor="middle"
+          fill="var(--accent)"
+          fontSize="15"
+          fontWeight="800"
+        >
           30%
         </text>
         <text x="166" y="99" textAnchor="middle" fill="var(--text)" fontSize="11" fontWeight="700">
@@ -135,7 +149,14 @@ export function PlateVisual({
         </text>
 
         {/* 15% label */}
-        <text x="155" y="168" textAnchor="middle" fill="var(--orange)" fontSize="13" fontWeight="800">
+        <text
+          x="155"
+          y="168"
+          textAnchor="middle"
+          fill="var(--orange)"
+          fontSize="13"
+          fontWeight="800"
+        >
           15%
         </text>
         <text x="155" y="181" textAnchor="middle" fill="var(--text)" fontSize="10" fontWeight="700">
@@ -155,7 +176,14 @@ export function PlateVisual({
           stroke="#7c3aed"
           strokeWidth="2.2"
         />
-        <text x="248" y="57" textAnchor="middle" fill="var(--purple)" fontSize="11" fontWeight="800">
+        <text
+          x="248"
+          y="57"
+          textAnchor="middle"
+          fill="var(--purple)"
+          fontSize="11"
+          fontWeight="800"
+        >
           5%
         </text>
         <text x="248" y="69" textAnchor="middle" fill="var(--text)" fontSize="8.5" fontWeight="700">

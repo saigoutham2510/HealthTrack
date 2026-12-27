@@ -32,14 +32,7 @@ export type HabitKind =
   | 'custom';
 
 export type DrinkType =
-  | 'water'
-  | 'electrolytes'
-  | 'teaCoffee'
-  | 'sugary'
-  | 'beer'
-  | 'spirits'
-  | 'wine'
-  | 'other';
+  'water' | 'electrolytes' | 'teaCoffee' | 'sugary' | 'beer' | 'spirits' | 'wine' | 'other';
 
 export interface UserProfile {
   age: number;

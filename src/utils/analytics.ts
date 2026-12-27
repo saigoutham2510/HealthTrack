@@ -1,4 +1,13 @@
-import type { AppState, DrinkEntry, HabitBlock, HabitStatus, Sex, WeeklySnapshot, WeightEntry, WeightUnit } from '../types';
+import type {
+  AppState,
+  DrinkEntry,
+  HabitBlock,
+  HabitStatus,
+  Sex,
+  WeeklySnapshot,
+  WeightEntry,
+  WeightUnit,
+} from '../types';
 import { activeTimeZone, dateKeyFor, daysAgoDate } from '../data/seed';
 
 export const LBS_PER_KG = 2.2046226218;
@@ -126,18 +135,33 @@ export function weightSeries(entries: WeightEntry[], tz?: string): WeightPoint[]
     }
   }
   const sorted = [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  return sorted.map(([key, entry]) => {
+  const result: WeightPoint[] = [];
+  // Sliding-window rolling 7-day average in a single O(n) pass instead of O(n²) filtering per point.
+  const window: number[] = [];
+  let windowSum = 0;
+  let windowStart = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    const [key, entry] = sorted[i];
     const ts = new Date(`${key}T12:00:00`).getTime();
     const cutoff = ts - 6 * 86400_000;
-    const window = sorted
-      .filter(([k]) => {
-        const t = new Date(`${k}T12:00:00`).getTime();
-        return t >= cutoff && t <= ts;
-      })
-      .map(([, e]) => e.weightKg);
-    const rollingAvg = window.reduce((s, v) => s + v, 0) / Math.max(window.length, 1);
-    return { dateKey: key, ts, kg: entry.weightKg, rollingAvg };
-  });
+
+    window.push(entry.weightKg);
+    windowSum += entry.weightKg;
+
+    while (windowStart < window.length) {
+      const oldKey = sorted[windowStart][0];
+      const oldTs = new Date(`${oldKey}T12:00:00`).getTime();
+      if (oldTs < cutoff) {
+        windowSum -= window[windowStart];
+        windowStart++;
+      } else {
+        break;
+      }
+    }
+    const count = window.length - windowStart;
+    result.push({ dateKey: key, ts, kg: entry.weightKg, rollingAvg: windowSum / count });
+  }
+  return result;
 }
 
 export function weeklyWeightChange(entries: WeightEntry[]): number | null {
@@ -183,7 +207,10 @@ export function lastNDays(n: number): Date[] {
   return list;
 }
 
-export function habitStreaks(state: AppState, block: HabitBlock): { current: number; longest: number } {
+export function habitStreaks(
+  state: AppState,
+  block: HabitBlock
+): { current: number; longest: number } {
   const tz = activeTimeZone(state.profile);
   const start = new Date(`${state.profile.startDate}T12:00:00`);
   const today = new Date();
@@ -210,13 +237,17 @@ export function habitStreaks(state: AppState, block: HabitBlock): { current: num
   for (let i = statuses.length - 1; i >= 0; i--) {
     const item = statuses[i];
     if (item.status === 'done') current++;
-    else if (i === statuses.length - 1 && item.key === todayKey && item.status === 'pending') continue;
+    else if (i === statuses.length - 1 && item.key === todayKey && item.status === 'pending')
+      continue;
     else break;
   }
   return { current, longest };
 }
 
-export function overallStreaks(state: AppState, threshold = 0.8): { current: number; longest: number } {
+export function overallStreaks(
+  state: AppState,
+  threshold = 0.8
+): { current: number; longest: number } {
   const tz = activeTimeZone(state.profile);
   const start = new Date(`${state.profile.startDate}T12:00:00`);
   const today = new Date();
@@ -245,8 +276,14 @@ export function overallStreaks(state: AppState, threshold = 0.8): { current: num
   return { current, longest };
 }
 
-export function alcoholFreeStreak(drinks: DrinkEntry[], startDate: string, tz?: string): { current: number; longest: number } {
-  const alcDays = new Set(drinks.filter((d) => d.isAlcohol && d.count > 0).map((d) => dateKeyFor(new Date(d.date), tz)));
+export function alcoholFreeStreak(
+  drinks: DrinkEntry[],
+  startDate: string,
+  tz?: string
+): { current: number; longest: number } {
+  const alcDays = new Set(
+    drinks.filter((d) => d.isAlcohol && d.count > 0).map((d) => dateKeyFor(new Date(d.date), tz))
+  );
   const start = new Date(`${startDate}T12:00:00`);
   const today = new Date();
   today.setHours(12, 0, 0, 0);
@@ -262,7 +299,11 @@ export function alcoholFreeStreak(drinks: DrinkEntry[], startDate: string, tz?: 
   return { current: run, longest };
 }
 
-export function skincareStreak(state: AppState, period: 'AM' | 'PM', required: string[]): { current: number; longest: number } {
+export function skincareStreak(
+  state: AppState,
+  period: 'AM' | 'PM',
+  required: string[]
+): { current: number; longest: number } {
   const tz = activeTimeZone(state.profile);
   const start = new Date(`${state.profile.startDate}T12:00:00`);
   const today = new Date();
@@ -300,7 +341,9 @@ export function buildAutoWeeklySnapshots(state: AppState): WeeklySnapshot[] {
   const now = new Date();
   const todayNoon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
   const startRaw = new Date(`${state.profile.startDate}T12:00:00`);
-  const validStart = Number.isNaN(startRaw.getTime()) ? new Date(todayNoon.getTime() - 7 * 86400_000) : startRaw;
+  const validStart = Number.isNaN(startRaw.getTime())
+    ? new Date(todayNoon.getTime() - 7 * 86400_000)
+    : startRaw;
 
   // Align start & end to Monday of each week
   const toMonday = (d: Date) => {
@@ -311,7 +354,14 @@ export function buildAutoWeeklySnapshots(state: AppState): WeeklySnapshot[] {
   const firstMon = toMonday(validStart);
   const currentMon = toMonday(todayNoon);
   const maxWeeks = 26;
-  const minMon = new Date(currentMon.getFullYear(), currentMon.getMonth(), currentMon.getDate() - (maxWeeks - 1) * 7, 12, 0, 0);
+  const minMon = new Date(
+    currentMon.getFullYear(),
+    currentMon.getMonth(),
+    currentMon.getDate() - (maxWeeks - 1) * 7,
+    12,
+    0,
+    0
+  );
   const iterStart = firstMon < minMon ? minMon : firstMon;
 
   const fmtShort = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -320,8 +370,9 @@ export function buildAutoWeeklySnapshots(state: AppState): WeeklySnapshot[] {
 
   for (let mon = new Date(iterStart); mon <= currentMon; mon.setDate(mon.getDate() + 7)) {
     const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6, 12, 0, 0);
-    const weekDates = Array.from({ length: 7 }, (_, i) =>
-      new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i, 12, 0, 0)
+    const weekDates = Array.from(
+      { length: 7 },
+      (_, i) => new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i, 12, 0, 0)
     );
     const elapsedDates = weekDates.filter((d) => d <= todayNoon);
     const dayCount = Math.max(elapsedDates.length, 1);
@@ -335,16 +386,22 @@ export function buildAutoWeeklySnapshots(state: AppState): WeeklySnapshot[] {
       ? wkWeights.reduce((s, w) => s + w.weightKg, 0) / wkWeights.length
       : undefined;
     const weeklyDeltaKg =
-      avgWeightKg !== undefined && prevAvgWeight !== undefined ? avgWeightKg - prevAvgWeight : undefined;
+      avgWeightKg !== undefined && prevAvgWeight !== undefined
+        ? avgWeightKg - prevAvgWeight
+        : undefined;
     if (avgWeightKg !== undefined) prevAvgWeight = avgWeightKg;
 
     const adherencePct = Math.round(
       (elapsedDates.reduce((s, d) => s + dayCompletion(state, d), 0) / dayCount) * 100
     );
-    const wkWorkouts = state.workouts.filter((w) => weekKeySet.has(dateKeyFor(new Date(w.date), tz)));
+    const wkWorkouts = state.workouts.filter((w) =>
+      weekKeySet.has(dateKeyFor(new Date(w.date), tz))
+    );
     const strengthWorkouts = wkWorkouts.filter((w) => w.dayType === 'strength').length;
     const wkDrinks = state.drinks.filter((d) => weekKeySet.has(dateKeyFor(new Date(d.date), tz)));
-    const alcDays = new Set(wkDrinks.filter((d) => d.isAlcohol).map((d) => dateKeyFor(new Date(d.date), tz)));
+    const alcDays = new Set(
+      wkDrinks.filter((d) => d.isAlcohol).map((d) => dateKeyFor(new Date(d.date), tz))
+    );
     const avgWaterML = Math.round(
       wkDrinks
         .filter((d) => d.type === 'water' || d.type === 'electrolytes')

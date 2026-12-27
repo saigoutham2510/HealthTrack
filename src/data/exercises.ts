@@ -1,4 +1,10 @@
-import type { EquipmentTag, WorkoutDayType, WorkoutLocation, WorkoutSession, WorkoutSetEntry } from '../types';
+import type {
+  EquipmentTag,
+  WorkoutDayType,
+  WorkoutLocation,
+  WorkoutSession,
+  WorkoutSetEntry,
+} from '../types';
 
 export type TrainingStyle =
   | 'Science-Based Hypertrophy'
@@ -9,12 +15,18 @@ export type TrainingStyle =
   | 'Mobility & Recovery';
 
 export const STYLE_BLURB: Record<TrainingStyle, string> = {
-  'Science-Based Hypertrophy': 'Controlled tempo, full range of motion, 6–15 reps close to failure (1–3 RIR).',
-  'Athletic / Injury-Proof': 'Single-leg, anti-rotation, and carry patterns that protect knees, hips, and lower back.',
-  'Circuit Conditioning': 'Minimal rest, full-body supersets to keep heart rate up and finish in 35 minutes.',
-  'Progressive Overload Compounds': 'Multi-joint lifts; add +1 rep per session, then a small load jump at the top of the range.',
-  'Low-Impact Cardio': 'Zone-2 cardio you can talk through — joint-friendly and great for fat oxidation.',
-  'Mobility & Recovery': 'Light movement to restore range of motion and speed recovery between strength days.',
+  'Science-Based Hypertrophy':
+    'Controlled tempo, full range of motion, 6–15 reps close to failure (1–3 RIR).',
+  'Athletic / Injury-Proof':
+    'Single-leg, anti-rotation, and carry patterns that protect knees, hips, and lower back.',
+  'Circuit Conditioning':
+    'Minimal rest, full-body supersets to keep heart rate up and finish in 35 minutes.',
+  'Progressive Overload Compounds':
+    'Multi-joint lifts; add +1 rep per session, then a small load jump at the top of the range.',
+  'Low-Impact Cardio':
+    'Zone-2 cardio you can talk through — joint-friendly and great for fat oxidation.',
+  'Mobility & Recovery':
+    'Light movement to restore range of motion and speed recovery between strength days.',
 };
 
 export interface Exercise {
@@ -69,9 +81,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '8–12 reps',
     restSeconds: 75,
     tempo: '3-1-1',
-    progressionRule: 'Start at 12 kg (25 lb). Add +1 rep each session until 3×12 is crisp, then jump to 14–16 kg (30–35 lb) and reset to 3×8.',
+    progressionRule:
+      'Start at 12 kg (25 lb). Add +1 rep each session until 3×12 is crisp, then jump to 14–16 kg (30–35 lb) and reset to 3×8.',
     defaultMinutes: 0,
-    cues: ['Hold bell tight at chest, elbows tucked down', 'Sit between hips, chest tall, knees track toes', 'Pause 1s at bottom, drive through mid-foot'],
+    cues: [
+      'Hold bell tight at chest, elbows tucked down',
+      'Sit between hips, chest tall, knees track toes',
+      'Pause 1s at bottom, drive through mid-foot',
+    ],
     pattern: 'squat',
   },
   {
@@ -89,9 +106,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '10–12 reps',
     restSeconds: 90,
     tempo: '3-1-1',
-    progressionRule: 'Start at 60 kg (135 lb) sled load. Hit 3×12 with full controlled depth, then add +10 kg and reset to 3×10.',
+    progressionRule:
+      'Start at 60 kg (135 lb) sled load. Hit 3×12 with full controlled depth, then add +10 kg and reset to 3×10.',
     defaultMinutes: 0,
-    cues: ['Feet shoulder-width mid-sled', 'Lower until knees ~90° without lower back curling', 'Do not lock knees hard at top'],
+    cues: [
+      'Feet shoulder-width mid-sled',
+      'Lower until knees ~90° without lower back curling',
+      'Do not lock knees hard at top',
+    ],
     pattern: 'squat',
   },
   {
@@ -109,9 +131,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '12–20 reps',
     restSeconds: 60,
     tempo: '3-2-1',
-    progressionRule: 'Zero gear needed. Build to 3×20 with a 2s bottom pause, then progress to split squats.',
+    progressionRule:
+      'Zero gear needed. Build to 3×20 with a 2s bottom pause, then progress to split squats.',
     defaultMinutes: 0,
-    cues: ['3s slow lower, 2s pause at bottom', 'Keep heels flat and chest proud', 'Drive up through mid-foot'],
+    cues: [
+      '3s slow lower, 2s pause at bottom',
+      'Keep heels flat and chest proud',
+      'Drive up through mid-foot',
+    ],
     pattern: 'squat',
   },
   {
@@ -129,7 +156,8 @@ export const EXERCISES: Exercise[] = [
     repRange: '8–10 / leg',
     restSeconds: 75,
     tempo: '3-0-1',
-    progressionRule: 'Start at 8 kg per hand (15–20 lb) or bodyweight. Hit 3×10/leg, then add +2 kg per hand.',
+    progressionRule:
+      'Start at 8 kg per hand (15–20 lb) or bodyweight. Hit 3×10/leg, then add +2 kg per hand.',
     defaultMinutes: 0,
     cues: ['Front shin slightly forward', 'Lower straight down', 'Keep hips square'],
     pattern: 'squat',
@@ -171,9 +199,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '8–12 reps',
     restSeconds: 90,
     tempo: '3-1-1',
-    progressionRule: 'Start at 12 kg per hand (25 lb each = 24 kg total). Reach 3×12 with flat back, then step up to 14–16 kg per hand and reset to 3×8.',
+    progressionRule:
+      'Start at 12 kg per hand (25 lb each = 24 kg total). Reach 3×12 with flat back, then step up to 14–16 kg per hand and reset to 3×8.',
     defaultMinutes: 0,
-    cues: ['Soft knees, push hips straight back', 'Keep dumbbells grazing thighs/shins', 'Neutral spine, stop at mid-shin hamstring stretch'],
+    cues: [
+      'Soft knees, push hips straight back',
+      'Keep dumbbells grazing thighs/shins',
+      'Neutral spine, stop at mid-shin hamstring stretch',
+    ],
     pattern: 'hinge',
   },
   {
@@ -191,7 +224,8 @@ export const EXERCISES: Exercise[] = [
     repRange: '10–15 reps',
     restSeconds: 60,
     tempo: '2-1-2',
-    progressionRule: 'Start at 30 kg (65 lb). Hit 3×15 with full 2s controlled return, then bump +5 kg.',
+    progressionRule:
+      'Start at 30 kg (65 lb). Hit 3×15 with full 2s controlled return, then bump +5 kg.',
     defaultMinutes: 0,
     cues: ['Keep hips pressed into pad', 'Squeeze hamstrings 1s at peak', 'Slow 2s release'],
     pattern: 'hinge',
@@ -211,7 +245,8 @@ export const EXERCISES: Exercise[] = [
     repRange: '10–15 / leg',
     restSeconds: 45,
     tempo: '2-2-1',
-    progressionRule: 'Zero gear needed. Hold 2s at top; once 3×15/leg is easy, place a dumbbell across hips.',
+    progressionRule:
+      'Zero gear needed. Hold 2s at top; once 3×15/leg is easy, place a dumbbell across hips.',
     defaultMinutes: 0,
     cues: ['Drive through heel', 'Keep pelvis completely level', 'Squeeze glute 2s at top'],
     pattern: 'hinge',
@@ -231,7 +266,8 @@ export const EXERCISES: Exercise[] = [
     repRange: '8–10 / leg',
     restSeconds: 60,
     tempo: '3-0-1',
-    progressionRule: 'Start with 10 kg (20 lb) in opposite hand. Build to 3×10/leg, then add +2 kg.',
+    progressionRule:
+      'Start with 10 kg (20 lb) in opposite hand. Build to 3×10/leg, then add +2 kg.',
     defaultMinutes: 0,
     cues: ['Keep hips level (don’t open up)', 'Reach back leg long', 'Slow eccentric'],
     pattern: 'hinge',
@@ -253,7 +289,11 @@ export const EXERCISES: Exercise[] = [
     tempo: 'Explosive',
     progressionRule: 'Start with 16 kg (35 lb). Build to 3×20 crisp hip snaps, then move to 20 kg.',
     defaultMinutes: 0,
-    cues: ['Hike bell high between thighs', 'Snap hips forward aggressively', 'Let bell float to chest height'],
+    cues: [
+      'Hike bell high between thighs',
+      'Snap hips forward aggressively',
+      'Let bell float to chest height',
+    ],
     pattern: 'hinge',
   },
   {
@@ -271,7 +311,8 @@ export const EXERCISES: Exercise[] = [
     repRange: '10–15 reps',
     restSeconds: 60,
     tempo: '2-1-1',
-    progressionRule: 'Start with 15 kg (35 lb) across hips. Hit 3×15 with 1s squeeze, then add +2.5 kg.',
+    progressionRule:
+      'Start with 15 kg (35 lb) across hips. Hit 3×15 with 1s squeeze, then add +2.5 kg.',
     defaultMinutes: 0,
     cues: ['Chin tucked', 'Ribs down', 'Squeeze glutes 1 s at top'],
     pattern: 'hinge',
@@ -293,9 +334,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '8–15 reps',
     restSeconds: 60,
     tempo: '2-1-1',
-    progressionRule: 'Start on a 30–45° incline (bench/counter) if floor push-ups < 8 reps. Once you hit 3×15, lower the incline or move to floor push-ups (3×8).',
+    progressionRule:
+      'Start on a 30–45° incline (bench/counter) if floor push-ups < 8 reps. Once you hit 3×15, lower the incline or move to floor push-ups (3×8).',
     defaultMinutes: 0,
-    cues: ['Body in a straight rigid plank', 'Elbows ~45° from torso (not flared)', 'Chest touches target, full lockout'],
+    cues: [
+      'Body in a straight rigid plank',
+      'Elbows ~45° from torso (not flared)',
+      'Chest touches target, full lockout',
+    ],
     pattern: 'push',
   },
   {
@@ -313,9 +359,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '8–12 reps',
     restSeconds: 75,
     tempo: '3-1-1',
-    progressionRule: 'Start at 35 kg (75 lb). Hit 3×12 with controlled 3s lowering, then add +5 kg and reset to 3×8.',
+    progressionRule:
+      'Start at 35 kg (75 lb). Hit 3×12 with controlled 3s lowering, then add +5 kg and reset to 3×8.',
     defaultMinutes: 0,
-    cues: ['Handles aligned with mid-chest', 'Shoulder blades pinned back', 'Smooth press without shrugging'],
+    cues: [
+      'Handles aligned with mid-chest',
+      'Shoulder blades pinned back',
+      'Smooth press without shrugging',
+    ],
     pattern: 'push',
   },
   {
@@ -333,9 +384,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '8–12 reps',
     restSeconds: 75,
     tempo: '3-1-1',
-    progressionRule: 'Start at 10 kg per hand (20–25 lb each). Add +1 rep per session to 3×12, then bump to 12.5 kg per hand and reset to 3×8.',
+    progressionRule:
+      'Start at 10 kg per hand (20–25 lb each). Add +1 rep per session to 3×12, then bump to 12.5 kg per hand and reset to 3×8.',
     defaultMinutes: 0,
-    cues: ['30° bench angle', 'Shoulder blades pinned back & down', 'Deep controlled stretch at bottom'],
+    cues: [
+      '30° bench angle',
+      'Shoulder blades pinned back & down',
+      'Deep controlled stretch at bottom',
+    ],
     pattern: 'push',
   },
   {
@@ -353,7 +409,8 @@ export const EXERCISES: Exercise[] = [
     repRange: '8–12 / arm',
     restSeconds: 60,
     tempo: '2-0-1',
-    progressionRule: 'Start at 8 kg (15–20 lb). Build to 3×12/arm without arching lower back, then move to 10 kg.',
+    progressionRule:
+      'Start at 8 kg (15–20 lb). Build to 3×12/arm without arching lower back, then move to 10 kg.',
     defaultMinutes: 0,
     cues: ['Squeeze back glute hard', 'Press slightly in front of ear', 'No lower-back arch'],
     pattern: 'push',
@@ -375,9 +432,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '8–12 / arm',
     restSeconds: 60,
     tempo: '2-1-1',
-    progressionRule: 'Start at 14 kg (30 lb). Add +1 rep/arm until 3×12 is clean with a 1s squeeze, then jump to 16 kg (35 lb) and reset to 3×8.',
+    progressionRule:
+      'Start at 14 kg (30 lb). Add +1 rep/arm until 3×12 is clean with a 1s squeeze, then jump to 16 kg (35 lb) and reset to 3×8.',
     defaultMinutes: 0,
-    cues: ['Flat back supported on bench or knee', 'Pull elbow back toward hip (not straight up)', 'Pause 1s at top, slow controlled lower'],
+    cues: [
+      'Flat back supported on bench or knee',
+      'Pull elbow back toward hip (not straight up)',
+      'Pause 1s at top, slow controlled lower',
+    ],
     pattern: 'pull',
   },
   {
@@ -395,9 +457,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '8–12 reps',
     restSeconds: 75,
     tempo: '2-1-2',
-    progressionRule: 'Start at 40 kg (85–90 lb). Hit 3×12 pulling cleanly to upper chest, then add +5 kg and reset to 3×8.',
+    progressionRule:
+      'Start at 40 kg (85–90 lb). Hit 3×12 pulling cleanly to upper chest, then add +5 kg and reset to 3×8.',
     defaultMinutes: 0,
-    cues: ['Slightly wider than shoulder grip', 'Drive elbows down to ribs', 'Full stretch at top without swinging'],
+    cues: [
+      'Slightly wider than shoulder grip',
+      'Drive elbows down to ribs',
+      'Full stretch at top without swinging',
+    ],
     pattern: 'pull',
   },
   {
@@ -417,7 +484,11 @@ export const EXERCISES: Exercise[] = [
     tempo: '2-1-2',
     progressionRule: 'Start at 35 kg (75–80 lb). Hit 3×12 with 1s squeeze, then increase +5 kg.',
     defaultMinutes: 0,
-    cues: ['Chest tall, no excessive leaning back', 'Pull handle to lower ribs', 'Control the stretch forward'],
+    cues: [
+      'Chest tall, no excessive leaning back',
+      'Pull handle to lower ribs',
+      'Control the stretch forward',
+    ],
     pattern: 'pull',
   },
   {
@@ -435,9 +506,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '10–15 reps',
     restSeconds: 60,
     tempo: '2-1-1',
-    progressionRule: 'Zero-gear home pull. Walk feet closer to door to make it harder once you hit 3×15.',
+    progressionRule:
+      'Zero-gear home pull. Walk feet closer to door to make it harder once you hit 3×15.',
     defaultMinutes: 0,
-    cues: ['Keep body straight and tight', 'Pull chest forward by squeezing shoulder blades', 'Lower slowly'],
+    cues: [
+      'Keep body straight and tight',
+      'Pull chest forward by squeezing shoulder blades',
+      'Lower slowly',
+    ],
     pattern: 'pull',
   },
   {
@@ -455,7 +531,8 @@ export const EXERCISES: Exercise[] = [
     repRange: '10–14 reps',
     restSeconds: 60,
     tempo: '2-1-1',
-    progressionRule: 'Start at 10 kg per hand (20–25 lb). Hit 3×14, then step up to 12.5 kg per hand.',
+    progressionRule:
+      'Start at 10 kg per hand (20–25 lb). Hit 3×14, then step up to 12.5 kg per hand.',
     defaultMinutes: 0,
     cues: ['Chest glued to pad', 'Lead with elbows', 'Full stretch at bottom each rep'],
     pattern: 'pull',
@@ -475,9 +552,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '15–20 reps',
     restSeconds: 45,
     tempo: '2-1-2',
-    progressionRule: 'Light–medium band. Build to 2×20 with 1s pause at chest, then choke hands closer or upgrade band.',
+    progressionRule:
+      'Light–medium band. Build to 2×20 with 1s pause at chest, then choke hands closer or upgrade band.',
     defaultMinutes: 0,
-    cues: ['Arms straight, shoulders down', 'Squeeze shoulder blades together', 'Controlled return'],
+    cues: [
+      'Arms straight, shoulders down',
+      'Squeeze shoulder blades together',
+      'Controlled return',
+    ],
     pattern: 'pull',
   },
   {
@@ -517,9 +599,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '30–40 m (or 30–45s)',
     restSeconds: 60,
     tempo: 'Brisk',
-    progressionRule: 'Start at 16 kg per hand (35 lb each). Walk 30–40m tall; once 3×40m is steady, jump to 20 kg per hand.',
+    progressionRule:
+      'Start at 16 kg per hand (35 lb each). Walk 30–40m tall; once 3×40m is steady, jump to 20 kg per hand.',
     defaultMinutes: 0,
-    cues: ['Tall posture, shoulders packed down', 'Short controlled steps', 'Reps field = metres or seconds'],
+    cues: [
+      'Tall posture, shoulders packed down',
+      'Short controlled steps',
+      'Reps field = metres or seconds',
+    ],
     pattern: 'core',
   },
   {
@@ -537,9 +624,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '8–12 / side',
     restSeconds: 45,
     tempo: 'Slow',
-    progressionRule: 'Bodyweight. Add +1 rep/side until 3×12/side with zero lower-back gap, then hold a 4 kg dumbbell.',
+    progressionRule:
+      'Bodyweight. Add +1 rep/side until 3×12/side with zero lower-back gap, then hold a 4 kg dumbbell.',
     defaultMinutes: 0,
-    cues: ['Lower back glued to floor', 'Extend opposite arm & leg slowly', 'Exhale fully as you extend'],
+    cues: [
+      'Lower back glued to floor',
+      'Extend opposite arm & leg slowly',
+      'Exhale fully as you extend',
+    ],
     pattern: 'core',
   },
   {
@@ -557,7 +649,8 @@ export const EXERCISES: Exercise[] = [
     repRange: '30–60 sec',
     restSeconds: 45,
     tempo: 'Hold',
-    progressionRule: 'Start at 3×35s. Add +5s per week up to 3×60s, then progress to shoulder taps.',
+    progressionRule:
+      'Start at 3×35s. Add +5s per week up to 3×60s, then progress to shoulder taps.',
     defaultMinutes: 0,
     cues: ['Squeeze glutes & quads', 'Elbows directly under shoulders', 'Steady nasal breathing'],
     pattern: 'core',
@@ -619,9 +712,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '20–30 min',
     restSeconds: 0,
     tempo: '6–10% incline · 4.5–5.2 km/h',
-    progressionRule: 'Start at 6% incline, 4.8 km/h for 25 min. Raise incline +1% every 2 weeks (up to 12%).',
+    progressionRule:
+      'Start at 6% incline, 4.8 km/h for 25 min. Raise incline +1% every 2 weeks (up to 12%).',
     defaultMinutes: 25,
-    cues: ['6–10% incline, 4.5–5.2 km/h', "Don't hold the handrails", 'Nasal breathing if possible'],
+    cues: [
+      '6–10% incline, 4.5–5.2 km/h',
+      "Don't hold the handrails",
+      'Nasal breathing if possible',
+    ],
     pattern: 'cardio',
   },
   {
@@ -639,7 +737,8 @@ export const EXERCISES: Exercise[] = [
     repRange: '25–35 min',
     restSeconds: 0,
     tempo: '80–90 rpm · Zone 2',
-    progressionRule: 'Keep cadence 80–90 rpm at light–moderate resistance; increase resistance 1 level every 2 weeks.',
+    progressionRule:
+      'Keep cadence 80–90 rpm at light–moderate resistance; increase resistance 1 level every 2 weeks.',
     defaultMinutes: 30,
     cues: ['Cadence 80–90 rpm', 'Light resistance', 'Zone-2 heart rate (~115–132 bpm)'],
     pattern: 'cardio',
@@ -741,7 +840,11 @@ export const EXERCISES: Exercise[] = [
     tempo: 'Breath-paced',
     progressionRule: 'Start with 4 slow rounds; add +1 round weekly up to 10–12 rounds.',
     defaultMinutes: 10,
-    cues: ['Match every movement to an inhale or exhale', 'Soft knees on forward fold', 'Press heels gently toward floor in Downward Dog'],
+    cues: [
+      'Match every movement to an inhale or exhale',
+      'Soft knees on forward fold',
+      'Press heels gently toward floor in Downward Dog',
+    ],
     pattern: 'mobility',
   },
   {
@@ -759,9 +862,14 @@ export const EXERCISES: Exercise[] = [
     repRange: '10–15 min',
     restSeconds: 0,
     tempo: 'Slow nasal breathing',
-    progressionRule: 'Cat-Cow → Child’s Pose → Low Lunge → Seated Twist → Legs-Up-The-Wall (2 min each).',
+    progressionRule:
+      'Cat-Cow → Child’s Pose → Low Lunge → Seated Twist → Legs-Up-The-Wall (2 min each).',
     defaultMinutes: 12,
-    cues: ['Unclench jaw and drop shoulders', 'Lengthen exhales (4s in, 6s out)', 'No forcing deep stretches'],
+    cues: [
+      'Unclench jaw and drop shoulders',
+      'Lengthen exhales (4s in, 6s out)',
+      'No forcing deep stretches',
+    ],
     pattern: 'mobility',
   },
   {
@@ -781,7 +889,11 @@ export const EXERCISES: Exercise[] = [
     tempo: '4-4-4-4',
     progressionRule: 'Start with 5 min daily; progress to 10 min once seated focus feels natural.',
     defaultMinutes: 5,
-    cues: ['Sit tall with relaxed shoulders', 'Inhale 4s · Hold 4s · Exhale 4s · Hold 4s', 'When thoughts wander, gently return to the breath'],
+    cues: [
+      'Sit tall with relaxed shoulders',
+      'Inhale 4s · Hold 4s · Exhale 4s · Hold 4s',
+      'When thoughts wander, gently return to the breath',
+    ],
     pattern: 'mobility',
   },
 ];
@@ -797,7 +909,8 @@ export function shuffleWorkout(
   );
   const fallbackPool = pool.length ? pool : EXERCISES.filter((e) => e.dayType === dayType);
   const result = fallbackPool.filter((e) => lockedIDs.has(e.id));
-  const patterns = dayType === 'strength' ? ['squat', 'hinge', 'push', 'pull', 'core'] : ['cardio', 'mobility'];
+  const patterns =
+    dayType === 'strength' ? ['squat', 'hinge', 'push', 'pull', 'core'] : ['cardio', 'mobility'];
   for (const p of patterns) {
     if (!result.some((r) => r.pattern === p)) {
       const candidates = fallbackPool.filter((e) => e.pattern === p && !result.includes(e));
@@ -846,7 +959,10 @@ export function prescribeExercise(ex: Exercise, workouts: WorkoutSession[]): Pre
       minutes = Math.min(doneSets[0].durationMinutes + 2, ex.defaultMinutes + 15);
       note = `Last: ${doneSets[0].durationMinutes} min → +2 min progression`;
     } else {
-      const top = doneSets.reduce((b, c) => (c.loadKg > b.loadKg || c.reps > b.reps ? c : b), doneSets[0]);
+      const top = doneSets.reduce(
+        (b, c) => (c.loadKg > b.loadKg || c.reps > b.reps ? c : b),
+        doneSets[0]
+      );
       if (top.reps >= ex.defaultReps + 2 && top.loadKg > 0) {
         reps = Math.max(ex.defaultReps - 2, 8);
         loadKg = top.loadKg + 2;

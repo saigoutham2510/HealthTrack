@@ -17,13 +17,23 @@ export function loadState(): AppState {
     // Automatic migration up to v4: 4L goal + 8 individual 500 mL water blocks (pre-workout at 06:45)
     if ((parsed.version ?? 1) < 4) {
       if (waterGoalML < 4000) waterGoalML = 4000;
-      const oldWaterIds = new Set(['habit-water-am', 'habit-water-mid', 'habit-water-pm', 'habit-water-eve']);
+      const oldWaterIds = new Set([
+        'habit-water-am',
+        'habit-water-mid',
+        'habit-water-pm',
+        'habit-water-eve',
+      ]);
       habits = habits.filter((h) => !oldWaterIds.has(h.id));
       const newWaterBlocks = defaultHabits().filter((h) => h.kind === 'water');
       for (const wb of newWaterBlocks) {
         const idx = habits.findIndex((h) => h.id === wb.id);
         if (idx >= 0) {
-          habits[idx] = { ...habits[idx], startMinutes: wb.startMinutes, endMinutes: wb.endMinutes, details: wb.details };
+          habits[idx] = {
+            ...habits[idx],
+            startMinutes: wb.startMinutes,
+            endMinutes: wb.endMinutes,
+            details: wb.details,
+          };
         } else {
           habits.push(wb);
         }
@@ -80,15 +90,21 @@ export function loadState(): AppState {
   }
 }
 
-export function saveState(state: AppState): void {
+export function saveState(state: AppState): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch {
-    // ignore storage quota errors gracefully
+    // Storage quota exceeded — surface to the caller so the UI can warn the user.
+    return false;
   }
 }
 
-export function downloadFile(filename: string, content: string, mime = 'text/plain;charset=utf-8'): void {
+export function downloadFile(
+  filename: string,
+  content: string,
+  mime = 'text/plain;charset=utf-8'
+): void {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -109,16 +125,26 @@ function csvEscape(val: string | number | boolean): string {
 }
 
 export function toCSV(headers: string[], rows: (string | number | boolean)[][]): string {
-  return [headers.map(csvEscape).join(','), ...rows.map((r) => r.map(csvEscape).join(','))].join('\n');
+  return [headers.map(csvEscape).join(','), ...rows.map((r) => r.map(csvEscape).join(','))].join(
+    '\n'
+  );
 }
 
 export function exportJSONBackup(state: AppState): void {
   const today = dateKeyFor(new Date());
-  downloadFile(`HealthTrack-Backup-${today}.json`, JSON.stringify(state, null, 2), 'application/json');
+  downloadFile(
+    `HealthTrack-Backup-${today}.json`,
+    JSON.stringify(state, null, 2),
+    'application/json'
+  );
 }
 
 function icsEscape(text: string): string {
-  return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  return text
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\n/g, '\\n');
 }
 
 /**
@@ -126,7 +152,10 @@ function icsEscape(text: string): string {
  */
 export function exportRoutineICS(state: AppState): void {
   const now = new Date();
-  const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const stamp = now
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d+Z$/, 'Z');
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
@@ -153,7 +182,10 @@ export function exportRoutineICS(state: AppState): void {
     const rrule =
       h.weekdays.length === 0
         ? 'RRULE:FREQ=DAILY'
-        : `RRULE:FREQ=WEEKLY;BYDAY=${h.weekdays.map((w) => dayNames[w]).filter(Boolean).join(',')}`;
+        : `RRULE:FREQ=WEEKLY;BYDAY=${h.weekdays
+            .map((w) => dayNames[w])
+            .filter(Boolean)
+            .join(',')}`;
 
     lines.push(
       'BEGIN:VEVENT',
@@ -177,7 +209,10 @@ export function exportRoutineICS(state: AppState): void {
   downloadFile('HealthTrack-Routine.ics', lines.join('\r\n'), 'text/calendar;charset=utf-8');
 }
 
-export function exportCSVBundle(state: AppState, kind: 'weights' | 'habits' | 'drinks' | 'workouts' | 'measurements'): void {
+export function exportCSVBundle(
+  state: AppState,
+  kind: 'weights' | 'habits' | 'drinks' | 'workouts' | 'measurements'
+): void {
   const today = dateKeyFor(new Date());
   if (kind === 'weights') {
     const csv = toCSV(
@@ -201,16 +236,40 @@ export function exportCSVBundle(state: AppState, kind: 'weights' | 'habits' | 'd
       ['date', 'type', 'count', 'volume_ml', 'kcal_each', 'alcohol', 'note'],
       [...state.drinks]
         .sort((a, b) => a.date.localeCompare(b.date))
-        .map((d) => [d.date, d.type, d.count, d.volumeML, d.kcal, d.isAlcohol ? 'yes' : 'no', d.note])
+        .map((d) => [
+          d.date,
+          d.type,
+          d.count,
+          d.volumeML,
+          d.kcal,
+          d.isAlcohol ? 'yes' : 'no',
+          d.note,
+        ])
     );
     downloadFile(`HealthTrack-Drinks-${today}.csv`, csv, 'text/csv');
   } else if (kind === 'workouts') {
     const rows = [...state.workouts]
       .sort((a, b) => a.date.localeCompare(b.date))
       .flatMap((w) =>
-        w.sets.map((s) => [w.date, w.dayType, s.exerciseName, s.setIndex + 1, s.reps, s.loadKg, s.durationMinutes, s.completed ? 'yes' : 'no'])
+        w.sets.map((s) => [
+          w.date,
+          w.dayType,
+          s.exerciseName,
+          s.setIndex + 1,
+          s.reps,
+          s.loadKg,
+          s.durationMinutes,
+          s.completed ? 'yes' : 'no',
+        ])
       );
-    downloadFile(`HealthTrack-Workouts-${today}.csv`, toCSV(['date', 'day_type', 'exercise', 'set', 'reps', 'load_kg', 'minutes', 'completed'], rows), 'text/csv');
+    downloadFile(
+      `HealthTrack-Workouts-${today}.csv`,
+      toCSV(
+        ['date', 'day_type', 'exercise', 'set', 'reps', 'load_kg', 'minutes', 'completed'],
+        rows
+      ),
+      'text/csv'
+    );
   } else {
     const csv = toCSV(
       ['date', 'waist_cm', 'neck_cm', 'hips_cm', 'chest_cm', 'thigh_cm'],
@@ -272,7 +331,11 @@ function parseFlexibleDate(raw: string): Date | null {
   return null;
 }
 
-export function parseWeightCSV(text: string, existing: WeightEntry[], tz?: string): { added: WeightEntry[]; message: string } {
+export function parseWeightCSV(
+  text: string,
+  existing: WeightEntry[],
+  tz?: string
+): { added: WeightEntry[]; message: string } {
   const rows = parseCSV(text);
   if (rows.length < 2) throw new Error('CSV appears empty.');
   const header = rows[0].map((h) => h.toLowerCase());
@@ -291,7 +354,13 @@ export function parseWeightCSV(text: string, existing: WeightEntry[], tz?: strin
     const key = dateKeyFor(d, tz);
     if (kg < 25 || kg > 350 || seen.has(key)) continue;
     seen.add(key);
-    added.push({ id: `csv-${key}-${Math.random().toString(36).slice(2, 6)}`, date: d.toISOString(), weightKg: kg, note: 'CSV import', source: 'csv' });
+    added.push({
+      id: `csv-${key}-${Math.random().toString(36).slice(2, 6)}`,
+      date: d.toISOString(),
+      weightKg: kg,
+      note: 'CSV import',
+      source: 'csv',
+    });
   }
   return { added, message: `Imported ${added.length} weight entries.` };
 }
@@ -314,11 +383,15 @@ export function exportAllCSV(state: AppState): void {
   });
 }
 
-export function parseWearableFile(filename: string, text: string, existing: WearableMetric[]): { merged: WearableMetric[]; message: string } {
+export function parseWearableFile(
+  filename: string,
+  text: string,
+  existing: WearableMetric[]
+): { merged: WearableMetric[]; message: string } {
   let records: Record<string, string>[] = [];
   if (filename.toLowerCase().endsWith('.json')) {
     const parsed = JSON.parse(text);
-    const arr = Array.isArray(parsed) ? parsed : parsed.records ?? parsed.data ?? parsed.cycles;
+    const arr = Array.isArray(parsed) ? parsed : (parsed.records ?? parsed.data ?? parsed.cycles);
     if (!Array.isArray(arr)) throw new Error('JSON must contain an array of daily objects.');
     records = arr.map((obj: Record<string, unknown>) => {
       const flat: Record<string, string> = {};
@@ -338,7 +411,9 @@ export function parseWearableFile(filename: string, text: string, existing: Wear
     });
   }
 
-  const isWhoop = filename.toLowerCase().includes('whoop') || Object.keys(records[0] ?? {}).some((k) => k.includes('recovery'));
+  const isWhoop =
+    filename.toLowerCase().includes('whoop') ||
+    Object.keys(records[0] ?? {}).some((k) => k.includes('recovery'));
   const source = isWhoop ? 'WHOOP' : 'Wearable';
 
   const pickNum = (r: Record<string, string>, keys: string[]): number | undefined => {
@@ -361,7 +436,9 @@ export function parseWearableFile(filename: string, text: string, existing: Wear
     return null;
   };
 
-  const map = new Map<string, WearableMetric>(existing.map((m) => [`${m.dateKey}|${m.source}`, { ...m }]));
+  const map = new Map<string, WearableMetric>(
+    existing.map((m) => [`${m.dateKey}|${m.source}`, { ...m }])
+  );
   let count = 0;
   for (const r of records) {
     const d = pickDate(r);
@@ -375,7 +452,12 @@ export function parseWearableFile(filename: string, text: string, existing: Wear
     const hrv = pickNum(r, ['heart rate variability', 'hrv']);
     const steps = pickNum(r, ['steps']);
     const kcal = pickNum(r, ['energy burned', 'active energy', 'calories', 'kcal']);
-    const sleepMin = pickNum(r, ['asleep duration (min)', 'asleep duration', 'sleep duration (min)', 'total sleep (min)']);
+    const sleepMin = pickNum(r, [
+      'asleep duration (min)',
+      'asleep duration',
+      'sleep duration (min)',
+      'total sleep (min)',
+    ]);
     const sleepH = pickNum(r, ['sleep hours', 'sleep_hours', 'sleephours']);
 
     if (rec !== undefined) cur.recoveryScore = rec;

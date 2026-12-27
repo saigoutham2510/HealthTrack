@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { Shuffle, Plus, Wand2, Trash2, X, Sparkles, Share2, Utensils } from 'lucide-react';
-import type { AppState, DietPreference, MealLogEntry, MealPlanDay, MealType, Recipe } from '../types';
+import type {
+  AppState,
+  DietPreference,
+  MealLogEntry,
+  MealPlanDay,
+  MealType,
+  Recipe,
+} from '../types';
 import { RECIPES, allowedDiets, decodeRecipeText } from '../data/recipes';
 import { dateKeyFor, activeTimeZone } from '../data/seed';
 import { PlateVisual } from './PlateVisual';
@@ -19,7 +26,9 @@ export function RecipesTab({ state, updateState }: Props) {
   const [selected, setSelected] = useState<Recipe | null>(null);
   const [logging, setLogging] = useState<Recipe | null>(null);
   const [logMeal, setLogMeal] = useState<MealType>('lunch');
-  const [logDate, setLogDate] = useState<string>(dateKeyFor(new Date(), activeTimeZone(state.profile)));
+  const [logDate, setLogDate] = useState<string>(
+    dateKeyFor(new Date(), activeTimeZone(state.profile))
+  );
   const [logMsg, setLogMsg] = useState<string | null>(null);
   const [showPlan, setShowPlan] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
@@ -99,8 +108,14 @@ export function RecipesTab({ state, updateState }: Props) {
       proteinG: Math.max(Number(protein) || 0, 0),
       prepMinutes: 0,
       hairNutrients: [],
-      ingredients: ingredients.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
-      steps: steps.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+      ingredients: ingredients
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      steps: steps
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean),
       tip: tip.trim(),
       isCustom: true,
     };
@@ -156,7 +171,10 @@ export function RecipesTab({ state, updateState }: Props) {
         </div>
         <div className="segmented" style={{ width: '100%' }}>
           {(['breakfast', 'lunch', 'dinner'] as const).map((pm) => {
-            const active = (meal === 'breakfast' || meal === 'lunch' || meal === 'dinner' ? meal : 'breakfast') === pm;
+            const active =
+              (meal === 'breakfast' || meal === 'lunch' || meal === 'dinner'
+                ? meal
+                : 'breakfast') === pm;
             return (
               <button key={pm} className={active ? 'active' : ''} onClick={() => setMeal(pm)}>
                 {pm[0].toUpperCase() + pm.slice(1)}
@@ -164,19 +182,25 @@ export function RecipesTab({ state, updateState }: Props) {
             );
           })}
         </div>
-        <PlateVisual meal={meal === 'breakfast' || meal === 'lunch' || meal === 'dinner' ? meal : 'breakfast'} />
+        <PlateVisual
+          meal={meal === 'breakfast' || meal === 'lunch' || meal === 'dinner' ? meal : 'breakfast'}
+        />
         <div className="grid-2 small">
           <div>
-            <strong style={{ color: 'var(--green)' }}>50% Kura / Salad:</strong> Palakura, bendakaya/beerakaya fry, perugu pachadi
+            <strong style={{ color: 'var(--green)' }}>50% Kura / Salad:</strong> Palakura,
+            bendakaya/beerakaya fry, perugu pachadi
           </div>
           <div>
-            <strong style={{ color: 'var(--accent)' }}>30% Protein:</strong> Guddu Porutu, Kodi Vepudu, Miriyala Kodi, Chepala Pulusu
+            <strong style={{ color: 'var(--accent)' }}>30% Protein:</strong> Guddu Porutu, Kodi
+            Vepudu, Miriyala Kodi, Chepala Pulusu
           </div>
           <div>
-            <strong style={{ color: 'var(--orange)' }}>15% Carbs:</strong> Pesarattu/ragi dosa (AM) or ½ cup rice + pappu (PM)
+            <strong style={{ color: 'var(--orange)' }}>15% Carbs:</strong> Pesarattu/ragi dosa (AM)
+            or ½ cup rice + pappu (PM)
           </div>
           <div>
-            <strong style={{ color: 'var(--purple)' }}>5% Fat:</strong> 1–2 tsp measured groundnut / sesame oil
+            <strong style={{ color: 'var(--purple)' }}>5% Fat:</strong> 1–2 tsp measured groundnut /
+            sesame oil
           </div>
         </div>
       </div>
@@ -203,7 +227,11 @@ export function RecipesTab({ state, updateState }: Props) {
         />
         <div className="h-scroll">
           {(['all', 'breakfast', 'lunch', 'dinner', 'snack'] as const).map((m) => (
-            <button key={m} className={`chip ${meal === m ? 'active' : ''}`} onClick={() => setMeal(m)}>
+            <button
+              key={m}
+              className={`chip ${meal === m ? 'active' : ''}`}
+              onClick={() => setMeal(m)}
+            >
               {m === 'all' ? 'All Meals' : m[0].toUpperCase() + m.slice(1)}
             </button>
           ))}
@@ -243,7 +271,9 @@ export function RecipesTab({ state, updateState }: Props) {
               <div key={d.day} className="habit-item col" style={{ gap: 4 }}>
                 <div className="row between">
                   <strong>{WEEKDAYS[dayIdx]}</strong>
-                  <span className="small muted">≈ {totKcal} kcal · {totProt}g protein</span>
+                  <span className="small muted">
+                    ≈ {totKcal} kcal · {totProt}g protein
+                  </span>
                 </div>
                 {meals.map((r) => (
                   <div
@@ -288,7 +318,9 @@ export function RecipesTab({ state, updateState }: Props) {
                 </span>
                 <span>{r.mealType}</span>
                 <span>{r.kcal} kcal</span>
-                <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{r.proteinG}g protein</span>
+                <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                  {r.proteinG}g protein
+                </span>
               </div>
             </div>
             {r.isCustom && (
@@ -297,7 +329,10 @@ export function RecipesTab({ state, updateState }: Props) {
                 aria-label="Delete recipe"
                 onClick={(e) => {
                   e.stopPropagation();
-                  updateState((p) => ({ ...p, customRecipes: p.customRecipes.filter((c) => c.id !== r.id) }));
+                  updateState((p) => ({
+                    ...p,
+                    customRecipes: p.customRecipes.filter((c) => c.id !== r.id),
+                  }));
                 }}
               >
                 <Trash2 size={16} color="var(--muted)" />
@@ -324,7 +359,11 @@ export function RecipesTab({ state, updateState }: Props) {
               >
                 <Utensils size={18} />
               </button>
-              <button className="btn-ghost" aria-label="Share recipe" onClick={() => shareRecipe(selected)}>
+              <button
+                className="btn-ghost"
+                aria-label="Share recipe"
+                onClick={() => shareRecipe(selected)}
+              >
                 <Share2 size={18} />
               </button>
               <button className="btn-ghost" aria-label="Close" onClick={() => setSelected(null)}>
@@ -339,7 +378,9 @@ export function RecipesTab({ state, updateState }: Props) {
               </div>
               <div className="tile">
                 <span className="tile-label">Protein</span>
-                <span className="tile-value" style={{ color: 'var(--accent)' }}>{selected.proteinG}g</span>
+                <span className="tile-value" style={{ color: 'var(--accent)' }}>
+                  {selected.proteinG}g
+                </span>
                 <span className="tile-sub">est.</span>
               </div>
               <div className="tile">
@@ -356,7 +397,9 @@ export function RecipesTab({ state, updateState }: Props) {
             <div className="card col" style={{ gap: 6 }}>
               <h3 style={{ margin: 0 }}>Ingredients (measured oil/ghee)</h3>
               {selected.ingredients.map((ing, i) => (
-                <div key={i} className="small">• {ing}</div>
+                <div key={i} className="small">
+                  • {ing}
+                </div>
               ))}
             </div>
             <div className="card col" style={{ gap: 8 }}>
@@ -401,7 +444,11 @@ export function RecipesTab({ state, updateState }: Props) {
                     Cancel
                   </button>
                 </div>
-                {logMsg && <div className="small" style={{ color: 'var(--green)' }}>{logMsg}</div>}
+                {logMsg && (
+                  <div className="small" style={{ color: 'var(--green)' }}>
+                    {logMsg}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -428,21 +475,46 @@ export function RecipesTab({ state, updateState }: Props) {
             <button className="btn" onClick={handleDecode} disabled={!pasted.trim()}>
               <Wand2 size={15} /> Decode Pasted Text
             </button>
-            <input className="input" placeholder="Recipe title" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <input
+              className="input"
+              placeholder="Recipe title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
             <div className="grid-2">
-              <select className="input" value={newDiet} onChange={(e) => setNewDiet(e.target.value as DietPreference)}>
+              <select
+                className="input"
+                value={newDiet}
+                onChange={(e) => setNewDiet(e.target.value as DietPreference)}
+              >
                 <option value="nonVeg">Non-Veg</option>
                 <option value="eggetarian">Eggetarian</option>
                 <option value="vegetarian">Vegetarian</option>
               </select>
-              <select className="input" value={newMeal} onChange={(e) => setNewMeal(e.target.value as MealType)}>
+              <select
+                className="input"
+                value={newMeal}
+                onChange={(e) => setNewMeal(e.target.value as MealType)}
+              >
                 <option value="breakfast">Breakfast</option>
                 <option value="lunch">Lunch</option>
                 <option value="dinner">Dinner</option>
                 <option value="snack">Snack</option>
               </select>
-              <input className="input" type="number" placeholder="Calories (kcal)" value={kcal} onChange={(e) => setKcal(e.target.value)} />
-              <input className="input" type="number" placeholder="Protein (g)" value={protein} onChange={(e) => setProtein(e.target.value)} />
+              <input
+                className="input"
+                type="number"
+                placeholder="Calories (kcal)"
+                value={kcal}
+                onChange={(e) => setKcal(e.target.value)}
+              />
+              <input
+                className="input"
+                type="number"
+                placeholder="Protein (g)"
+                value={protein}
+                onChange={(e) => setProtein(e.target.value)}
+              />
             </div>
             <textarea
               className="input"
@@ -458,7 +530,12 @@ export function RecipesTab({ state, updateState }: Props) {
               value={steps}
               onChange={(e) => setSteps(e.target.value)}
             />
-            <input className="input" placeholder="Notes / Tip" value={tip} onChange={(e) => setTip(e.target.value)} />
+            <input
+              className="input"
+              placeholder="Notes / Tip"
+              value={tip}
+              onChange={(e) => setTip(e.target.value)}
+            />
             <button className="btn btn-primary" onClick={saveCustom} disabled={!title.trim()}>
               Save Recipe
             </button>

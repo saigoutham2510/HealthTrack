@@ -419,7 +419,8 @@ export function decodeRecipeText(raw: string): {
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
-  const title = (lines[0] ?? 'Custom Recipe').replace(/^[#*\-•📌🔥\s]+/, '').slice(0, 80) || 'Custom Recipe';
+  const title =
+    (lines[0] ?? 'Custom Recipe').replace(/^[#*\-•📌🔥\s]+/, '').slice(0, 80) || 'Custom Recipe';
   let section: 'none' | 'ingredients' | 'steps' = 'none';
   const ingredients: string[] = [];
   const steps: string[] = [];
@@ -442,14 +443,31 @@ export function decodeRecipeText(raw: string): {
     if (!cleaned) continue;
     if (section === 'ingredients') ingredients.push(cleaned);
     else if (section === 'steps') steps.push(cleaned);
-    else if (/\d+\s*(g|gm|kg|ml|tbsp|tsp|cup|cups|pcs|nos)\b/i.test(cleaned)) ingredients.push(cleaned);
+    else if (/\d+\s*(g|gm|kg|ml|tbsp|tsp|cup|cups|pcs|nos)\b/i.test(cleaned))
+      ingredients.push(cleaned);
     else if (cleaned.length > 35) steps.push(cleaned);
   }
 
-  const kcalMatch = raw.match(/(\d{2,4})\s*(?:k?cal|calories)/i) ?? raw.match(/calories[:\s]*(\d{2,4})/i);
-  const protMatch = raw.match(/(\d{1,3})\s*g(?:ms)?\s*(?:of\s*)?protein/i) ?? raw.match(/protein[:\s-]*(\d{1,3})/i);
+  const kcalMatch =
+    raw.match(/(\d{2,4})\s*(?:k?cal|calories)/i) ?? raw.match(/calories[:\s]*(\d{2,4})/i);
+  const protMatch =
+    raw.match(/(\d{1,3})\s*g(?:ms)?\s*(?:of\s*)?protein/i) ?? raw.match(/protein[:\s-]*(\d{1,3})/i);
   const low = raw.toLowerCase();
-  const meatWords = ['chicken', 'kodi', 'mutton', 'fish', 'chepala', 'royyalu', 'prawn', 'shrimp', 'lamb', 'keema', 'salmon', 'korameenu', 'basa'];
+  const meatWords = [
+    'chicken',
+    'kodi',
+    'mutton',
+    'fish',
+    'chepala',
+    'royyalu',
+    'prawn',
+    'shrimp',
+    'lamb',
+    'keema',
+    'salmon',
+    'korameenu',
+    'basa',
+  ];
   const diet: DietPreference = meatWords.some((w) => low.includes(w))
     ? 'nonVeg'
     : low.includes('egg') || low.includes('guddu')

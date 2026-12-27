@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Sun, Dumbbell, UtensilsCrossed, Droplets, TrendingUp, Settings } from 'lucide-react';
 import type { AppState } from './types';
 import { loadState, saveState } from './utils/transfer';
@@ -9,6 +9,37 @@ import { RecipesTab } from './components/RecipesTab';
 import { DrinksTab } from './components/DrinksTab';
 import { ProgressTab } from './components/ProgressTab';
 import { SettingsModal } from './components/SettingsModal';
+
+// Simple error boundary so a render crash in one tab doesn't take down the whole PWA.
+class ErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; error: Error | null }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error: Error): { hasError: boolean; error: Error | null } {
+    return { hasError: true, error };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="card col" style={{ padding: 24, gap: 12 }}>
+          <h2 style={{ margin: 0 }}>Something went wrong</h2>
+          <p className="muted">{this.state.error?.message ?? 'An unexpected error occurred.'}</p>
+          <button
+            className="btn btn-primary"
+            onClick={() => this.setState({ hasError: false, error: null })}
+          >
+            Try again
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 type Tab = 'today' | 'workouts' | 'recipes' | 'drinks' | 'progress' | 'settings';
 
@@ -27,6 +58,7 @@ export default function App() {
     return { ...loaded, weeklySnapshots: buildAutoWeeklySnapshots(loaded) };
   });
   const [tab, setTab] = useState<Tab>('today');
+  const [storageError, setStorageError] = useState<string | null>(null);
   const firedRef = useRef<Set<string>>(new Set());
   const stateRef = useRef<AppState>(state);
   const snapshotTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -38,6 +70,7 @@ export default function App() {
     if (initialSaveDone.current) return;
     initialSaveDone.current = true;
     saveState(state);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Keep the ref in sync with the latest committed state so the debounced
@@ -47,22 +80,30 @@ export default function App() {
   }, [state]);
 
   // Rebuild auto weekly snapshots from the latest state and persist once.
-  const flushSnapshots = () => {
+  const flushSnapshots = useCallback(() => {
     const s = {
       ...stateRef.current,
       weeklySnapshots: buildAutoWeeklySnapshots(stateRef.current),
     };
-    saveState(s);
+    if (!saveState(s)) {
+      setStorageError(
+        'Local storage is full — some data could not be saved. Export a backup to keep your data safe.'
+      );
+    }
     setState(s);
     snapshotTimer.current = null;
-  };
+  }, []);
 
   const updateState = (fn: (prev: AppState) => AppState) => {
     setState((prev) => {
       const next = fn(prev);
       // Persist immediately without the expensive snapshot rebuild so the UI
       // stays responsive on every keystroke/toggle.
-      saveState(next);
+      if (!saveState(next)) {
+        setStorageError(
+          'Local storage is full — some data could not be saved. Export a backup to keep your data safe.'
+        );
+      }
       return next;
     });
     // Debounce snapshot rebuild so rapid changes coalesce into one write.
@@ -131,19 +172,50 @@ export default function App() {
       <header className="top-bar">
         <div className="row" style={{ gap: 10 }}>
           {tab === 'today' && (
-            <img src="./icon-192.png" alt="HealthTrack" width={30} height={30} style={{ borderRadius: 8 }} />
+            <img
+              src="./icon-192.png"
+              alt="HealthTrack"
+              width={30}
+              height={30}
+              style={{ borderRadius: 8 }}
+            />
           )}
           <h1>{activeTab.title}</h1>
         </div>
       </header>
 
+      {storageError && (
+        <div
+          className="card col"
+          style={{
+            gap: 8,
+            background: 'var(--orange-soft)',
+            borderColor: 'var(--orange)',
+            marginBottom: 12,
+          }}
+        >
+          <div className="row between">
+            <strong style={{ fontSize: 13.5 }}>Storage full</strong>
+            <button
+              className="btn btn-sm"
+              style={{ padding: '3px 8px', fontSize: 11 }}
+              onClick={() => setStorageError(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+          <div className="small muted">{storageError}</div>
+        </div>
+      )}
       <main>
-        {tab === 'today' && <TodayTab state={state} updateState={updateState} />}
-        {tab === 'workouts' && <WorkoutsTab state={state} updateState={updateState} />}
-        {tab === 'recipes' && <RecipesTab state={state} updateState={updateState} />}
-        {tab === 'drinks' && <DrinksTab state={state} updateState={updateState} />}
-        {tab === 'progress' && <ProgressTab state={state} updateState={updateState} />}
-        {tab === 'settings' && <SettingsModal state={state} updateState={updateState} fullPage />}
+        <ErrorBoundary>
+          {tab === 'today' && <TodayTab state={state} updateState={updateState} />}
+          {tab === 'workouts' && <WorkoutsTab state={state} updateState={updateState} />}
+          {tab === 'recipes' && <RecipesTab state={state} updateState={updateState} />}
+          {tab === 'drinks' && <DrinksTab state={state} updateState={updateState} />}
+          {tab === 'progress' && <ProgressTab state={state} updateState={updateState} />}
+          {tab === 'settings' && <SettingsModal state={state} updateState={updateState} fullPage />}
+        </ErrorBoundary>
       </main>
 
       <nav className="tab-bar" aria-label="Main navigation">
@@ -166,7 +238,6 @@ export default function App() {
           })}
         </div>
       </nav>
-
     </div>
   );
 }

@@ -30,21 +30,74 @@ export const DRINK_META: Record<
   DrinkType,
   { label: string; defaultVolumeML: number; defaultKcal: number; isAlcohol: boolean; color: string }
 > = {
-  water: { label: 'Water', defaultVolumeML: 500, defaultKcal: 0, isAlcohol: false, color: '#3b82f6' },
-  electrolytes: { label: 'Electrolytes/Chaas', defaultVolumeML: 250, defaultKcal: 40, isAlcohol: false, color: '#14b8a6' },
-  teaCoffee: { label: 'Tea/Coffee', defaultVolumeML: 150, defaultKcal: 60, isAlcohol: false, color: '#a16207' },
-  sugary: { label: 'Sugary/Soda', defaultVolumeML: 330, defaultKcal: 140, isAlcohol: false, color: '#f59e0b' },
-  beer: { label: 'Beer', defaultVolumeML: 330, defaultKcal: 150, isAlcohol: true, color: '#ef4444' },
-  spirits: { label: 'Whiskey/Spirits', defaultVolumeML: 60, defaultKcal: 140, isAlcohol: true, color: '#dc2626' },
-  wine: { label: 'Wine/Cocktails', defaultVolumeML: 150, defaultKcal: 125, isAlcohol: true, color: '#b91c1c' },
-  other: { label: 'Other', defaultVolumeML: 250, defaultKcal: 50, isAlcohol: false, color: '#8b5cf6' },
+  water: {
+    label: 'Water',
+    defaultVolumeML: 500,
+    defaultKcal: 0,
+    isAlcohol: false,
+    color: '#3b82f6',
+  },
+  electrolytes: {
+    label: 'Electrolytes/Chaas',
+    defaultVolumeML: 250,
+    defaultKcal: 40,
+    isAlcohol: false,
+    color: '#14b8a6',
+  },
+  teaCoffee: {
+    label: 'Tea/Coffee',
+    defaultVolumeML: 150,
+    defaultKcal: 60,
+    isAlcohol: false,
+    color: '#a16207',
+  },
+  sugary: {
+    label: 'Sugary/Soda',
+    defaultVolumeML: 330,
+    defaultKcal: 140,
+    isAlcohol: false,
+    color: '#f59e0b',
+  },
+  beer: {
+    label: 'Beer',
+    defaultVolumeML: 330,
+    defaultKcal: 150,
+    isAlcohol: true,
+    color: '#ef4444',
+  },
+  spirits: {
+    label: 'Whiskey/Spirits',
+    defaultVolumeML: 60,
+    defaultKcal: 140,
+    isAlcohol: true,
+    color: '#dc2626',
+  },
+  wine: {
+    label: 'Wine/Cocktails',
+    defaultVolumeML: 150,
+    defaultKcal: 125,
+    isAlcohol: true,
+    color: '#b91c1c',
+  },
+  other: {
+    label: 'Other',
+    defaultVolumeML: 250,
+    defaultKcal: 50,
+    isAlcohol: false,
+    color: '#8b5cf6',
+  },
 };
 
 export const SKINCARE_AM = ['Cleanse', 'Moisturize', 'SPF 30+'];
 export const SKINCARE_AM_OPTIONAL = 'Vitamin C serum (optional)';
 export const SKINCARE_PM = ['Cleanse', 'Treatment (retinoid/niacinamide)', 'Night Moisturizer'];
 
-export const WATER_SCHEDULE_4L: { time: string; label: string; ml: number; cumulativeML: number }[] = [
+export const WATER_SCHEDULE_4L: {
+  time: string;
+  label: string;
+  ml: number;
+  cumulativeML: number;
+}[] = [
   { time: '06:45', label: 'Wake-up / Pre-workout', ml: 500, cumulativeML: 500 },
   { time: '08:00', label: 'Morning hydration (before coffee/tea)', ml: 500, cumulativeML: 1000 },
   { time: '10:30', label: 'Mid-morning refill', ml: 500, cumulativeML: 1500 },
@@ -104,7 +157,8 @@ export function defaultHabits(): HabitBlock[] {
     {
       id: 'habit-recovery',
       title: 'Active Recovery & Cardio',
-      details: '25–30 min Zone-2 cardio (HR 115–132 bpm: brisk walk 5.0–5.8 km/h, 6–10% incline treadmill, or easy cycling) + 6–8 min 90/90 hip & T-spine mobility.',
+      details:
+        '25–30 min Zone-2 cardio (HR 115–132 bpm: brisk walk 5.0–5.8 km/h, 6–10% incline treadmill, or easy cycling) + 6–8 min 90/90 hip & T-spine mobility.',
       kind: 'recovery',
       startMinutes: 7 * 60,
       endMinutes: 7 * 60 + 30,
@@ -225,7 +279,8 @@ export function defaultHabits(): HabitBlock[] {
     {
       id: 'habit-yoga-meditation',
       title: 'Yoga & Meditation (Mental Health)',
-      details: '10 min gentle yoga flow (Surya Namaskar, Cat-Cow, Child’s Pose) + 5 min box breathing / mindfulness to lower stress and cortisol.',
+      details:
+        '10 min gentle yoga flow (Surya Namaskar, Cat-Cow, Child’s Pose) + 5 min box breathing / mindfulness to lower stress and cortisol.',
       kind: 'mindfulness',
       startMinutes: 7 * 60 + 40,
       endMinutes: 7 * 60 + 55,
@@ -238,7 +293,8 @@ export function defaultHabits(): HabitBlock[] {
     {
       id: 'habit-reading',
       title: 'Read a Book Before Sleep',
-      details: '15–20 min paper book or Kindle (no phone scrolling) to wind down and improve deep sleep.',
+      details:
+        '15–20 min paper book or Kindle (no phone scrolling) to wind down and improve deep sleep.',
       kind: 'reading',
       startMinutes: 20 * 60 + 45,
       endMinutes: 21 * 60 + 5,
@@ -251,7 +307,8 @@ export function defaultHabits(): HabitBlock[] {
     {
       id: 'habit-guardrail',
       title: 'Alcohol Pause & Zero Liquid/Grazing Calories',
-      details: 'Daily guardrail (80/20 rule: stay consistent 80% of the time; skip mindless sipping or grazing).',
+      details:
+        'Daily guardrail (80/20 rule: stay consistent 80% of the time; skip mindless sipping or grazing).',
       kind: 'guardrail',
       startMinutes: 21 * 60 + 10,
       endMinutes: 21 * 60 + 15,
@@ -299,8 +356,20 @@ export function createInitialState(): AppState {
       medicalCheckInIntervalDays: 90,
     },
     weights: [
-      { id: 'seed-1', date: sevenDaysAgo.toISOString(), weightKg: 99.0, note: 'Starting weight', source: 'seed' },
-      { id: 'seed-2', date: yesterday.toISOString(), weightKg: 98.4, note: 'Latest weight', source: 'seed' },
+      {
+        id: 'seed-1',
+        date: sevenDaysAgo.toISOString(),
+        weightKg: 99.0,
+        note: 'Starting weight',
+        source: 'seed',
+      },
+      {
+        id: 'seed-2',
+        date: yesterday.toISOString(),
+        weightKg: 98.4,
+        note: 'Latest weight',
+        source: 'seed',
+      },
     ],
     habits: defaultHabits(),
     habitLogs: {},

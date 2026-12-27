@@ -56,7 +56,12 @@ export function DrinksTab({ state, updateState }: Props) {
       const nextLogs = { ...prev.habitLogs };
       if (t === 'water') {
         for (const h of prev.habits) {
-          if (h.kind === 'water' && h.isActive && nowMin >= h.startMinutes - 30 && nowMin <= h.endMinutes + 60) {
+          if (
+            h.kind === 'water' &&
+            h.isActive &&
+            nowMin >= h.startMinutes - 30 &&
+            nowMin <= h.endMinutes + 60
+          ) {
             nextLogs[`${h.id}|${todayKey}`] = {
               habitID: h.id,
               dateKey: todayKey,
@@ -145,13 +150,17 @@ export function DrinksTab({ state, updateState }: Props) {
           <div className="row" style={{ gap: 4 }}>
             <button
               className="btn btn-sm"
-              onClick={() => updateState((p) => ({ ...p, waterGoalML: Math.max(1000, p.waterGoalML - 250) }))}
+              onClick={() =>
+                updateState((p) => ({ ...p, waterGoalML: Math.max(1000, p.waterGoalML - 250) }))
+              }
             >
               −250
             </button>
             <button
               className="btn btn-sm"
-              onClick={() => updateState((p) => ({ ...p, waterGoalML: Math.min(6000, p.waterGoalML + 250) }))}
+              onClick={() =>
+                updateState((p) => ({ ...p, waterGoalML: Math.min(6000, p.waterGoalML + 250) }))
+              }
             >
               +250
             </button>
@@ -160,7 +169,10 @@ export function DrinksTab({ state, updateState }: Props) {
         <div className="progress-track">
           <div
             className="progress-fill"
-            style={{ width: `${Math.min((waterML / Math.max(state.waterGoalML, 1)) * 100, 100)}%`, background: 'var(--blue)' }}
+            style={{
+              width: `${Math.min((waterML / Math.max(state.waterGoalML, 1)) * 100, 100)}%`,
+              background: 'var(--blue)',
+            }}
           />
         </div>
         <div className="grid-3">
@@ -170,13 +182,19 @@ export function DrinksTab({ state, updateState }: Props) {
           </div>
           <div className="tile">
             <span className="tile-label">Liquid kcal</span>
-            <span className="tile-value" style={{ color: totalKcal > 0 ? 'var(--orange)' : 'var(--green)' }}>
+            <span
+              className="tile-value"
+              style={{ color: totalKcal > 0 ? 'var(--orange)' : 'var(--green)' }}
+            >
               {totalKcal}
             </span>
           </div>
           <div className="tile">
             <span className="tile-label">Alcohol-Free</span>
-            <span className="tile-value" style={{ color: alcoholToday ? 'var(--red)' : 'var(--green)' }}>
+            <span
+              className="tile-value"
+              style={{ color: alcoholToday ? 'var(--red)' : 'var(--green)' }}
+            >
               {streak.current} d
             </span>
             <span className="tile-sub">best {streak.longest} d</span>
@@ -184,7 +202,8 @@ export function DrinksTab({ state, updateState }: Props) {
         </div>
         {alcoholToday ? (
           <div className="row small" style={{ color: 'var(--red)' }}>
-            <AlertTriangle size={15} /> Alcohol logged today — counter reset to 0, fresh streak starts tomorrow.
+            <AlertTriangle size={15} /> Alcohol logged today — counter reset to 0, fresh streak
+            starts tomorrow.
           </div>
         ) : (
           <div className="row small muted">
@@ -199,7 +218,10 @@ export function DrinksTab({ state, updateState }: Props) {
         const viewDate = new Date(now.getFullYear(), now.getMonth() + calMonthOffset, 1);
         const year = viewDate.getFullYear();
         const month = viewDate.getMonth();
-        const monthLabel = viewDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+        const monthLabel = viewDate.toLocaleDateString(undefined, {
+          month: 'long',
+          year: 'numeric',
+        });
         const firstDow = new Date(year, month, 1).getDay(); // 0=Sun..6=Sat
         const daysInMonth = new Date(year, month + 1, 0).getDate();
 
@@ -215,7 +237,11 @@ export function DrinksTab({ state, updateState }: Props) {
         }
 
         const startKey = state.profile.startDate;
-        const cells: (null | { day: number; key: string; status: 'free' | 'alcohol' | 'future' | 'before' })[] = [];
+        const cells: (null | {
+          day: number;
+          key: string;
+          status: 'free' | 'alcohol' | 'future' | 'before';
+        })[] = [];
         for (let i = 0; i < firstDow; i++) cells.push(null);
         for (let day = 1; day <= daysInMonth; day++) {
           const d = new Date(year, month, day, 12, 0, 0);
@@ -236,7 +262,10 @@ export function DrinksTab({ state, updateState }: Props) {
         const selInfo = selectedCalDay ? alcByDay.get(selectedCalDay) : undefined;
 
         const logAlcoholOnDay = (dayKey: string) => {
-          const ts = dayKey === todayKey ? new Date().toISOString() : new Date(`${dayKey}T20:00:00`).toISOString();
+          const ts =
+            dayKey === todayKey
+              ? new Date().toISOString()
+              : new Date(`${dayKey}T20:00:00`).toISOString();
           const meta = DRINK_META.beer;
           updateState((prev) => ({
             ...prev,
@@ -259,7 +288,9 @@ export function DrinksTab({ state, updateState }: Props) {
         const clearAlcoholOnDay = (dayKey: string) => {
           updateState((prev) => ({
             ...prev,
-            drinks: prev.drinks.filter((d) => !(d.isAlcohol && dateKeyFor(new Date(d.date), tz) === dayKey)),
+            drinks: prev.drinks.filter(
+              (d) => !(d.isAlcohol && dateKeyFor(new Date(d.date), tz) === dayKey)
+            ),
           }));
         };
 
@@ -282,10 +313,14 @@ export function DrinksTab({ state, updateState }: Props) {
                   borderRadius: 10,
                 }}
               >
-                <strong style={{ fontSize: 16, color: alcoholToday ? 'var(--red)' : 'var(--green)' }}>
+                <strong
+                  style={{ fontSize: 16, color: alcoholToday ? 'var(--red)' : 'var(--green)' }}
+                >
                   {streak.current} {streak.current === 1 ? 'Day' : 'Days'}
                 </strong>
-                <span style={{ fontSize: 10.5, color: 'var(--muted)', fontWeight: 600 }}>Best {streak.longest}d</span>
+                <span style={{ fontSize: 10.5, color: 'var(--muted)', fontWeight: 600 }}>
+                  Best {streak.longest}d
+                </span>
               </div>
             </div>
 
@@ -317,7 +352,14 @@ export function DrinksTab({ state, updateState }: Props) {
             </div>
 
             {/* Weekday header */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, textAlign: 'center' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(7, 1fr)',
+                gap: 4,
+                textAlign: 'center',
+              }}
+            >
               {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((w, i) => (
                 <span key={i} style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>
                   {w}
@@ -438,7 +480,9 @@ export function DrinksTab({ state, updateState }: Props) {
             +500 mL
           </button>
         </div>
-        <div className="small muted">8 × 500 mL checkpoints · taper after 19:30 for uninterrupted sleep</div>
+        <div className="small muted">
+          8 × 500 mL checkpoints · taper after 19:30 for uninterrupted sleep
+        </div>
         {WATER_SCHEDULE_4L.map((slot) => {
           const reached = waterML >= slot.cumulativeML;
           return (
@@ -453,7 +497,13 @@ export function DrinksTab({ state, updateState }: Props) {
                   <strong>{slot.time}</strong> · {slot.label}
                 </div>
               </div>
-              <span style={{ color: reached ? 'var(--green)' : 'var(--muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+              <span
+                style={{
+                  color: reached ? 'var(--green)' : 'var(--muted)',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 {(slot.cumulativeML / 1000).toFixed(1)} L
               </span>
             </div>
@@ -476,7 +526,9 @@ export function DrinksTab({ state, updateState }: Props) {
                 padding: '2px 4px',
               }}
             >
-              <span className="small muted" style={{ paddingLeft: 4, fontSize: 11.5 }}>Qty</span>
+              <span className="small muted" style={{ paddingLeft: 4, fontSize: 11.5 }}>
+                Qty
+              </span>
               <button
                 className="btn-ghost"
                 style={{ padding: 4 }}
@@ -486,7 +538,9 @@ export function DrinksTab({ state, updateState }: Props) {
               >
                 <Minus size={13} />
               </button>
-              <strong style={{ minWidth: 16, textAlign: 'center', fontSize: 13 }}>{quickQty}</strong>
+              <strong style={{ minWidth: 16, textAlign: 'center', fontSize: 13 }}>
+                {quickQty}
+              </strong>
               <button
                 className="btn-ghost"
                 style={{ padding: 4 }}
@@ -529,9 +583,22 @@ export function DrinksTab({ state, updateState }: Props) {
       {/* 7-Day Breakdown Chart */}
       <div className="card col" style={{ gap: 10 }}>
         <h2 style={{ margin: 0 }}>Last 7 Days (mL)</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, alignItems: 'end', height: 150, paddingTop: 12 }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(7, 1fr)',
+            gap: 6,
+            alignItems: 'end',
+            height: 150,
+            paddingTop: 12,
+          }}
+        >
           {dayData.map((d) => (
-            <div key={d.key} className="col" style={{ alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: 4 }}>
+            <div
+              key={d.key}
+              className="col"
+              style={{ alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: 4 }}
+            >
               <div
                 style={{
                   width: '100%',
@@ -563,7 +630,15 @@ export function DrinksTab({ state, updateState }: Props) {
         <div className="row wrap small muted" style={{ gap: 10 }}>
           {DRINK_TYPES.filter((t) => state.drinks.some((d) => d.type === t)).map((t) => (
             <span key={t} className="row" style={{ gap: 4 }}>
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: DRINK_META[t].color, display: 'inline-block' }} />
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 2,
+                  background: DRINK_META[t].color,
+                  display: 'inline-block',
+                }}
+              />
               {DRINK_META[t].label}
             </span>
           ))}
@@ -585,7 +660,10 @@ export function DrinksTab({ state, updateState }: Props) {
                 {d.isAlcohol ? ' · alcohol' : ''}
                 {d.note ? ` · ${d.note}` : ''}
                 {' · '}
-                {new Date(d.date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                {new Date(d.date).toLocaleTimeString(undefined, {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
               </span>
             </div>
             <div className="row" style={{ gap: 4, flexShrink: 0 }}>
@@ -607,7 +685,9 @@ export function DrinksTab({ state, updateState }: Props) {
                 >
                   <Minus size={13} />
                 </button>
-                <strong style={{ minWidth: 18, textAlign: 'center', fontSize: 13 }}>{d.count}</strong>
+                <strong style={{ minWidth: 18, textAlign: 'center', fontSize: 13 }}>
+                  {d.count}
+                </strong>
                 <button
                   className="btn-ghost"
                   style={{ padding: 5 }}
@@ -619,7 +699,9 @@ export function DrinksTab({ state, updateState }: Props) {
               </div>
               <button
                 className="btn-ghost"
-                onClick={() => updateState((p) => ({ ...p, drinks: p.drinks.filter((x) => x.id !== d.id) }))}
+                onClick={() =>
+                  updateState((p) => ({ ...p, drinks: p.drinks.filter((x) => x.id !== d.id) }))
+                }
                 aria-label="Delete drink"
               >
                 <Trash2 size={15} color="var(--muted)" />
@@ -659,22 +741,49 @@ export function DrinksTab({ state, updateState }: Props) {
             <div className="grid-3">
               <div className="col">
                 <label className="small muted">Count</label>
-                <input className="input" type="number" min={1} value={count} onChange={(e) => setCount(Number(e.target.value) || 1)} />
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  value={count}
+                  onChange={(e) => setCount(Number(e.target.value) || 1)}
+                />
               </div>
               <div className="col">
                 <label className="small muted">mL each</label>
-                <input className="input" type="number" min={0} value={volumeML} onChange={(e) => setVolumeML(Number(e.target.value) || 0)} />
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  value={volumeML}
+                  onChange={(e) => setVolumeML(Number(e.target.value) || 0)}
+                />
               </div>
               <div className="col">
                 <label className="small muted">kcal each</label>
-                <input className="input" type="number" min={0} value={kcal} onChange={(e) => setKcal(Number(e.target.value) || 0)} />
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  value={kcal}
+                  onChange={(e) => setKcal(Number(e.target.value) || 0)}
+                />
               </div>
             </div>
             <label className="row small">
-              <input type="checkbox" checked={isAlcohol} onChange={(e) => setIsAlcohol(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={isAlcohol}
+                onChange={(e) => setIsAlcohol(e.target.checked)}
+              />
               Contains alcohol
             </label>
-            <input className="input" placeholder="Optional note" value={note} onChange={(e) => setNote(e.target.value)} />
+            <input
+              className="input"
+              placeholder="Optional note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
             <button className="btn btn-primary" onClick={saveCustom}>
               Save Drink
             </button>

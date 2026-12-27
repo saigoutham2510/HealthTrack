@@ -104,7 +104,11 @@ export function TodayTab({ state, updateState }: Props) {
   const [paceChoice, setPaceChoice] = useState<'mid' | 'fast' | 'slow' | 'none'>('mid');
   const [weightRange, setWeightRange] = useState<7 | 30 | 90 | 0>(0);
   const [hoveredWeightIdx, setHoveredWeightIdx] = useState<number | null>(null);
-  const [weightTooltip, setWeightTooltip] = useState<{ x: number; y: number; html: React.ReactNode } | null>(null);
+  const [weightTooltip, setWeightTooltip] = useState<{
+    x: number;
+    y: number;
+    html: React.ReactNode;
+  } | null>(null);
   const [customMealTitle, setCustomMealTitle] = useState('');
   const [customMealProtein, setCustomMealProtein] = useState('');
   const [customMealKcal, setCustomMealKcal] = useState('');
@@ -174,10 +178,16 @@ export function TodayTab({ state, updateState }: Props) {
     .filter((h) => isScheduledOn(h, selectedDate))
     .sort((a, b) => a.startMinutes - b.startMinutes);
 
-  const doneCount = todaysBlocks.filter((h) => getHabitStatus(state, h.id, todayKey) === 'done').length;
-  const skippedCount = todaysBlocks.filter((h) => getHabitStatus(state, h.id, todayKey) === 'skipped').length;
+  const doneCount = todaysBlocks.filter(
+    (h) => getHabitStatus(state, h.id, todayKey) === 'done'
+  ).length;
+  const skippedCount = todaysBlocks.filter(
+    (h) => getHabitStatus(state, h.id, todayKey) === 'skipped'
+  ).length;
   const pendingCount = todaysBlocks.length - doneCount - skippedCount;
-  const pendingAll = todaysBlocks.filter((h) => getHabitStatus(state, h.id, todayKey) === 'pending');
+  const pendingAll = todaysBlocks.filter(
+    (h) => getHabitStatus(state, h.id, todayKey) === 'pending'
+  );
   const pendingUntilNow = isToday ? pendingAll.filter((h) => h.startMinutes <= nowMinutes) : [];
   const pct = todaysBlocks.length ? doneCount / todaysBlocks.length : 0;
   const streak = overallStreaks(state);
@@ -203,7 +213,8 @@ export function TodayTab({ state, updateState }: Props) {
   const lostPct = startKg > 0 ? (lostKg / startKg) * 100 : 0;
   const bmi = latest ? calcBMI(latest.weightKg, state.profile.heightCm) : null;
   const toTarget = latest ? Math.max(latest.weightKg - state.profile.targetWeightKg, 0) : 0;
-  const milestone = latest && bmi !== null ? bmiNextMilestone(latest.weightKg, state.profile.heightCm) : null;
+  const milestone =
+    latest && bmi !== null ? bmiNextMilestone(latest.weightKg, state.profile.heightCm) : null;
 
   // Current BMI band, used to highlight the matching band chip in the top list
   const currentBand = bmi !== null ? bmiCategory(bmi) : null;
@@ -254,8 +265,14 @@ export function TodayTab({ state, updateState }: Props) {
   const todayMeals = state.mealLogs?.[todayKey] ?? [];
   const todayProteinG = todayMeals.reduce((s, m) => s + m.proteinG, 0);
   const todayMealKcal = todayMeals.reduce((s, m) => s + m.kcal, 0);
-  const proteinByWeightG = Math.max(80, Math.round(currentWeightKg * state.profile.proteinMinGPerKg));
-  const proteinMinFloorG = Math.max(80, Math.round(state.profile.targetWeightKg * state.profile.proteinMinGPerKg));
+  const proteinByWeightG = Math.max(
+    80,
+    Math.round(currentWeightKg * state.profile.proteinMinGPerKg)
+  );
+  const proteinMinFloorG = Math.max(
+    80,
+    Math.round(state.profile.targetWeightKg * state.profile.proteinMinGPerKg)
+  );
   const proteinPct = Math.min(1, todayProteinG / proteinByWeightG);
 
   // Monthly local backup reminder (30+ days since last backup or start date)
@@ -292,18 +309,37 @@ export function TodayTab({ state, updateState }: Props) {
       return {
         ...prev,
         ownedEquipment: nextGear,
-        strengthPlan: shuffleWorkout('strength', new Set(prev.lockedExercises), prev.workoutLocation, gearSet),
-        recoveryPlan: shuffleWorkout('recovery', new Set(prev.lockedExercises), prev.workoutLocation, gearSet),
+        strengthPlan: shuffleWorkout(
+          'strength',
+          new Set(prev.lockedExercises),
+          prev.workoutLocation,
+          gearSet
+        ),
+        recoveryPlan: shuffleWorkout(
+          'recovery',
+          new Set(prev.lockedExercises),
+          prev.workoutLocation,
+          gearSet
+        ),
       };
     });
   };
 
   const shuffleTodayPlan = (kind: 'strength' | 'recovery') => {
-    const next = shuffleWorkout(kind, new Set(state.lockedExercises), state.workoutLocation, ownedSet);
-    updateState((prev) => (kind === 'strength' ? { ...prev, strengthPlan: next } : { ...prev, recoveryPlan: next }));
+    const next = shuffleWorkout(
+      kind,
+      new Set(state.lockedExercises),
+      state.workoutLocation,
+      ownedSet
+    );
+    updateState((prev) =>
+      kind === 'strength' ? { ...prev, strengthPlan: next } : { ...prev, recoveryPlan: next }
+    );
   };
 
-  const defaultMealSpec = (block: HabitBlock): { meal: MealType; proteinG: number; kcal: number } => {
+  const defaultMealSpec = (
+    block: HabitBlock
+  ): { meal: MealType; proteinG: number; kcal: number } => {
     const lower = block.title.toLowerCase();
     if (lower.includes('breakfast')) return { meal: 'breakfast', proteinG: 35, kcal: 420 };
     if (lower.includes('dinner')) return { meal: 'dinner', proteinG: 40, kcal: 480 };
@@ -324,19 +360,27 @@ export function TodayTab({ state, updateState }: Props) {
     const priorWorkouts = prev.workouts.filter((w) => w.id !== sessionId);
     const sets = buildPrescribedSets(exercises, priorWorkouts, overrides);
     const adjustedCount = Object.values(overrides).filter(
-      (o) => o && (o.skipped || o.reps !== undefined || o.loadKg !== undefined || o.minutes !== undefined)
+      (o) =>
+        o &&
+        (o.skipped || o.reps !== undefined || o.loadKg !== undefined || o.minutes !== undefined)
     ).length;
     return {
       id: sessionId,
       date: ts,
       dayType,
       durationMinutes: dayType === 'strength' ? 35 : 30,
-      notes: adjustedCount > 0 ? `Logged from Today (${adjustedCount} adjusted)` : 'Hit prescribed targets (logged from Today)',
+      notes:
+        adjustedCount > 0
+          ? `Logged from Today (${adjustedCount} adjusted)`
+          : 'Hit prescribed targets (logged from Today)',
       sets,
     };
   };
 
-  const completeWorkoutFromToday = (block: HabitBlock, overrides: Record<string, ExerciseOverride>) => {
+  const completeWorkoutFromToday = (
+    block: HabitBlock,
+    overrides: Record<string, ExerciseOverride>
+  ) => {
     const dayType: 'strength' | 'recovery' = block.kind === 'strength' ? 'strength' : 'recovery';
     const ts = entryIso();
     updateState((prev) => {
@@ -419,12 +463,17 @@ export function TodayTab({ state, updateState }: Props) {
             ];
           }
         } else if (block.kind === 'strength' || block.kind === 'recovery') {
-          const dayType: 'strength' | 'recovery' = block.kind === 'strength' ? 'strength' : 'recovery';
+          const dayType: 'strength' | 'recovery' =
+            block.kind === 'strength' ? 'strength' : 'recovery';
           const alreadyLoggedToday = nextWorkouts.some(
             (w) => w.dayType === dayType && dateKeyFor(new Date(w.date), tz) === todayKey
           );
           if (!alreadyLoggedToday) {
-            const session = buildWorkoutSession({ ...prev, workouts: nextWorkouts }, dayType, nowIso);
+            const session = buildWorkoutSession(
+              { ...prev, workouts: nextWorkouts },
+              dayType,
+              nowIso
+            );
             nextWorkouts = [session, ...nextWorkouts];
           }
         } else if (block.kind === 'skincareAM' || block.kind === 'skincarePM') {
@@ -515,7 +564,8 @@ export function TodayTab({ state, updateState }: Props) {
           nextDayMeals = nextDayMeals.filter((m) => m.id !== autoId);
         }
       } else if (block.kind === 'strength' || block.kind === 'recovery') {
-        const dayType: 'strength' | 'recovery' = block.kind === 'strength' ? 'strength' : 'recovery';
+        const dayType: 'strength' | 'recovery' =
+          block.kind === 'strength' ? 'strength' : 'recovery';
         const sessionId = `today-wo-${todayKey}-${dayType}`;
         if (status === 'done') {
           const alreadyLoggedToday = nextWorkouts.some(
@@ -678,27 +728,94 @@ export function TodayTab({ state, updateState }: Props) {
   const renderHabitIcon = (kind: HabitKind) => {
     switch (kind) {
       case 'strength':
-        return <span className="cat-dot" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}><Dumbbell size={14} /></span>;
+        return (
+          <span
+            className="cat-dot"
+            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+          >
+            <Dumbbell size={14} />
+          </span>
+        );
       case 'recovery':
       case 'steps':
-        return <span className="cat-dot" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}><Footprints size={14} /></span>;
+        return (
+          <span
+            className="cat-dot"
+            style={{ background: 'var(--green-soft)', color: 'var(--green)' }}
+          >
+            <Footprints size={14} />
+          </span>
+        );
       case 'water':
-        return <span className="cat-dot" style={{ background: 'var(--blue-soft)', color: 'var(--blue)' }}><Droplets size={14} /></span>;
+        return (
+          <span
+            className="cat-dot"
+            style={{ background: 'var(--blue-soft)', color: 'var(--blue)' }}
+          >
+            <Droplets size={14} />
+          </span>
+        );
       case 'meal':
-        return <span className="cat-dot" style={{ background: 'var(--orange-soft)', color: 'var(--orange)' }}><UtensilsCrossed size={14} /></span>;
+        return (
+          <span
+            className="cat-dot"
+            style={{ background: 'var(--orange-soft)', color: 'var(--orange)' }}
+          >
+            <UtensilsCrossed size={14} />
+          </span>
+        );
       case 'skincareAM':
       case 'skincarePM':
-        return <span className="cat-dot" style={{ background: 'var(--purple-soft)', color: 'var(--purple)' }}><Sparkles size={14} /></span>;
+        return (
+          <span
+            className="cat-dot"
+            style={{ background: 'var(--purple-soft)', color: 'var(--purple)' }}
+          >
+            <Sparkles size={14} />
+          </span>
+        );
       case 'curfew':
-        return <span className="cat-dot" style={{ background: 'var(--purple-soft)', color: 'var(--purple)' }}><Moon size={14} /></span>;
+        return (
+          <span
+            className="cat-dot"
+            style={{ background: 'var(--purple-soft)', color: 'var(--purple)' }}
+          >
+            <Moon size={14} />
+          </span>
+        );
       case 'mindfulness':
-        return <span className="cat-dot" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}><Wind size={14} /></span>;
+        return (
+          <span
+            className="cat-dot"
+            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+          >
+            <Wind size={14} />
+          </span>
+        );
       case 'reading':
-        return <span className="cat-dot" style={{ background: 'var(--orange-soft)', color: 'var(--orange)' }}><BookOpen size={14} /></span>;
+        return (
+          <span
+            className="cat-dot"
+            style={{ background: 'var(--orange-soft)', color: 'var(--orange)' }}
+          >
+            <BookOpen size={14} />
+          </span>
+        );
       case 'guardrail':
-        return <span className="cat-dot" style={{ background: 'var(--red-soft)', color: 'var(--red)' }}><Shield size={14} /></span>;
+        return (
+          <span className="cat-dot" style={{ background: 'var(--red-soft)', color: 'var(--red)' }}>
+            <Shield size={14} />
+          </span>
+        );
       default:
-        return <span className="cat-dot" style={{ background: 'var(--surface-2)', color: 'var(--muted)' }}><CheckCircle2 size={14} /></span>;
+        return (
+          <span
+            className="cat-dot"
+            style={{ background: 'var(--surface-2)', color: 'var(--muted)' }}
+          >
+            <CheckCircle2 size={14} />
+          </span>
+        );
     }
   };
 
@@ -719,14 +836,23 @@ export function TodayTab({ state, updateState }: Props) {
         >
           <div className="row between">
             <strong style={{ fontSize: 13.5 }}>Monthly Backup Reminder</strong>
-            <button className="btn btn-sm" style={{ padding: '3px 8px', fontSize: 11 }} onClick={dismissBackupBanner}>
+            <button
+              className="btn btn-sm"
+              style={{ padding: '3px 8px', fontSize: 11 }}
+              onClick={dismissBackupBanner}
+            >
               Later (7d)
             </button>
           </div>
           <div className="small muted">
-            Your data lives 100% locally on this phone. Save a JSON copy to Files / iCloud Drive so your history is always safe.
+            Your data lives 100% locally on this phone. Save a JSON copy to Files / iCloud Drive so
+            your history is always safe.
           </div>
-          <button className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} onClick={exportBackupNow}>
+          <button
+            className="btn btn-primary btn-sm"
+            style={{ alignSelf: 'flex-start' }}
+            onClick={exportBackupNow}
+          >
             <Download size={14} /> Export JSON Backup Now
           </button>
         </div>
@@ -753,7 +879,11 @@ export function TodayTab({ state, updateState }: Props) {
                 ? 'Today'
                 : dayOffset === -1
                   ? 'Yesterday'
-                  : selectedDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+                  : selectedDate.toLocaleDateString(undefined, {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                    })}
             </strong>
             {dayOffset !== 0 && (
               <button
@@ -783,7 +913,14 @@ export function TodayTab({ state, updateState }: Props) {
         </div>
         <div className="row" style={{ gap: 16 }}>
           <svg width="76" height="76" viewBox="0 0 76 76" style={{ flexShrink: 0 }}>
-            <circle cx="38" cy="38" r={ringR} fill="none" stroke="var(--accent-soft)" strokeWidth="8" />
+            <circle
+              cx="38"
+              cy="38"
+              r={ringR}
+              fill="none"
+              stroke="var(--accent-soft)"
+              strokeWidth="8"
+            />
             <circle
               cx="38"
               cy="38"
@@ -796,13 +933,24 @@ export function TodayTab({ state, updateState }: Props) {
               strokeDashoffset={ringC * (1 - pct)}
               transform="rotate(-90 38 38)"
             />
-            <text x="38" y="43" textAnchor="middle" fill="var(--text)" fontSize="15" fontWeight="800">
+            <text
+              x="38"
+              y="43"
+              textAnchor="middle"
+              fill="var(--text)"
+              fontSize="15"
+              fontWeight="800"
+            >
               {Math.round(pct * 100)}%
             </text>
           </svg>
           <div className="col" style={{ gap: 3, flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: '-0.02em' }}>
-              {selectedDate.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+              {selectedDate.toLocaleDateString(undefined, {
+                weekday: 'long',
+                month: 'short',
+                day: 'numeric',
+              })}
             </div>
             <div className="muted">
               {doneCount} done · {skippedCount} skipped · {pendingCount} left
@@ -824,7 +972,8 @@ export function TodayTab({ state, updateState }: Props) {
           <div className="row small" style={{ gap: 6 }}>
             <Droplets size={15} color="var(--blue)" />
             <span>
-              Water: <strong>{(todayWaterML / 1000).toFixed(1)}</strong> / {(state.waterGoalML / 1000).toFixed(1)} L
+              Water: <strong>{(todayWaterML / 1000).toFixed(1)}</strong> /{' '}
+              {(state.waterGoalML / 1000).toFixed(1)} L
             </span>
           </div>
           <button
@@ -877,7 +1026,8 @@ export function TodayTab({ state, updateState }: Props) {
                 {todayMealKcal > 0 && <span className="muted">· {todayMealKcal} kcal</span>}
               </div>
               <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-                {state.profile.proteinMinGPerKg} g/kg × {formatWeight(currentWeightKg, state.weightUnit)} (min floor {proteinMinFloorG} g)
+                {state.profile.proteinMinGPerKg} g/kg ×{' '}
+                {formatWeight(currentWeightKg, state.weightUnit)} (min floor {proteinMinFloorG} g)
               </span>
             </div>
             <button
@@ -899,7 +1049,10 @@ export function TodayTab({ state, updateState }: Props) {
           </div>
 
           {showProteinQuick && (
-            <div className="col" style={{ gap: 8, paddingTop: 4, borderTop: '1px solid var(--border)' }}>
+            <div
+              className="col"
+              style={{ gap: 8, paddingTop: 4, borderTop: '1px solid var(--border)' }}
+            >
               <div className="row" style={{ flexWrap: 'wrap', gap: 5 }}>
                 <button
                   className="chip"
@@ -1031,30 +1184,62 @@ export function TodayTab({ state, updateState }: Props) {
           </button>
         </div>
         {weightMsg && (
-          <div className="small" style={{ color: weightMsg.startsWith('Logged') ? 'var(--green)' : 'var(--red)', fontWeight: 600 }}>
+          <div
+            className="small"
+            style={{
+              color: weightMsg.startsWith('Logged') ? 'var(--green)' : 'var(--red)',
+              fontWeight: 600,
+            }}
+          >
             {weightMsg}
           </div>
         )}
         <div className="grid-2">
-          <div className="tile" onClick={() => setActiveGraph(activeGraph === 'weight' ? null : 'weight')} style={{ cursor: 'pointer' }}>
+          <div
+            className="tile"
+            onClick={() => setActiveGraph(activeGraph === 'weight' ? null : 'weight')}
+            style={{ cursor: 'pointer' }}
+          >
             <span className="tile-label">Latest</span>
-            <span className="tile-value">{latest ? formatWeight(latest.weightKg, state.weightUnit) : '—'}</span>
+            <span className="tile-value">
+              {latest ? formatWeight(latest.weightKg, state.weightUnit) : '—'}
+            </span>
             <span className="tile-sub">
-              {latest ? new Date(latest.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}
+              {latest
+                ? new Date(latest.date).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                  })
+                : ''}
             </span>
           </div>
-          <div className="tile" onClick={() => setActiveGraph(activeGraph === 'weight' ? null : 'weight')} style={{ cursor: 'pointer' }}>
+          <div
+            className="tile"
+            onClick={() => setActiveGraph(activeGraph === 'weight' ? null : 'weight')}
+            style={{ cursor: 'pointer' }}
+          >
             <span className="tile-label">7-Day Avg</span>
             <span className="tile-value">
               {rolling7 !== undefined ? formatWeight(rolling7, state.weightUnit) : '—'}
             </span>
             <span className="tile-sub">Rolling average</span>
           </div>
-          <div className="tile" onClick={() => setActiveGraph(activeGraph === 'weight' ? null : 'weight')} style={{ cursor: 'pointer' }}>
+          <div
+            className="tile"
+            onClick={() => setActiveGraph(activeGraph === 'weight' ? null : 'weight')}
+            style={{ cursor: 'pointer' }}
+          >
             <span className="tile-label">Weekly Change</span>
             <span
               className="tile-value"
-              style={{ color: weeklyDelta !== null ? (weeklyDelta <= 0 ? 'var(--green)' : 'var(--red)') : undefined }}
+              style={{
+                color:
+                  weeklyDelta !== null
+                    ? weeklyDelta <= 0
+                      ? 'var(--green)'
+                      : 'var(--red)'
+                    : undefined,
+              }}
             >
               {weeklyDelta !== null
                 ? `${weeklyDelta >= 0 ? '+' : ''}${toDisplayWeight(weeklyDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}`
@@ -1062,30 +1247,50 @@ export function TodayTab({ state, updateState }: Props) {
             </span>
             <span className="tile-sub">vs. prior 7 days</span>
           </div>
-          <div className="tile" onClick={() => setActiveGraph(activeGraph === 'bmi' ? null : 'bmi')} style={{ cursor: 'pointer' }}>
+          <div
+            className="tile"
+            onClick={() => setActiveGraph(activeGraph === 'bmi' ? null : 'bmi')}
+            style={{ cursor: 'pointer' }}
+          >
             <span className="tile-label">Live BMI</span>
             <span className="tile-value">{bmi !== null ? bmi.toFixed(1) : '—'}</span>
             <span className="tile-sub">
               {bmi !== null ? bmiCategory(bmi) : ''}
               {milestone ? (
                 <span style={{ display: 'block', fontSize: 11, marginTop: 2 }}>
-                  Next: {milestone.targetCategory} @ {formatWeight(milestone.targetKg, state.weightUnit)}
-                  {milestone.kgToGo > 0 ? ` (−${milestone.kgToGo.toFixed(1)})` : ` (+${(-milestone.kgToGo).toFixed(1)})`}
+                  Next: {milestone.targetCategory} @{' '}
+                  {formatWeight(milestone.targetKg, state.weightUnit)}
+                  {milestone.kgToGo > 0
+                    ? ` (−${milestone.kgToGo.toFixed(1)})`
+                    : ` (+${(-milestone.kgToGo).toFixed(1)})`}
                 </span>
               ) : null}
             </span>
           </div>
-          <div className="tile" onClick={() => setActiveGraph(activeGraph === 'weight' ? null : 'weight')} style={{ cursor: 'pointer' }}>
+          <div
+            className="tile"
+            onClick={() => setActiveGraph(activeGraph === 'weight' ? null : 'weight')}
+            style={{ cursor: 'pointer' }}
+          >
             <span className="tile-label">Total Lost</span>
-            <span className="tile-value" style={{ color: lostKg >= 0 ? 'var(--green)' : 'var(--red)' }}>
+            <span
+              className="tile-value"
+              style={{ color: lostKg >= 0 ? 'var(--green)' : 'var(--red)' }}
+            >
               {formatWeight(lostKg, state.weightUnit)}
             </span>
             <span className="tile-sub">{lostPct.toFixed(1)}% of start</span>
           </div>
-          <div className="tile" onClick={() => setActiveGraph(activeGraph === 'weight' ? null : 'weight')} style={{ cursor: 'pointer' }}>
+          <div
+            className="tile"
+            onClick={() => setActiveGraph(activeGraph === 'weight' ? null : 'weight')}
+            style={{ cursor: 'pointer' }}
+          >
             <span className="tile-label">To Target</span>
             <span className="tile-value">{formatWeight(toTarget, state.weightUnit)}</span>
-            <span className="tile-sub">Goal {formatWeight(state.profile.targetWeightKg, state.weightUnit)}</span>
+            <span className="tile-sub">
+              Goal {formatWeight(state.profile.targetWeightKg, state.weightUnit)}
+            </span>
           </div>
         </div>
 
@@ -1094,7 +1299,9 @@ export function TodayTab({ state, updateState }: Props) {
           <div className="card col" style={{ gap: 10, marginTop: 12 }}>
             <div className="row between">
               <h2 style={{ margin: 0, fontSize: 15 }}>BMI Range for {state.profile.heightCm} cm</h2>
-              <button className="btn btn-sm" onClick={() => setActiveGraph(null)}>Close</button>
+              <button className="btn btn-sm" onClick={() => setActiveGraph(null)}>
+                Close
+              </button>
             </div>
             <div className="small muted" style={{ marginBottom: 6 }}>
               Current: {bmi.toFixed(1)} · {bmiCategory(bmi)} ·{' '}
@@ -1124,7 +1331,15 @@ export function TodayTab({ state, updateState }: Props) {
 
             <div
               ref={bmiContainerRef}
-              style={{ height: 110, position: 'relative', width: '100%', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', touchAction: 'none' }}
+              style={{
+                height: 110,
+                position: 'relative',
+                width: '100%',
+                borderRadius: 10,
+                overflow: 'hidden',
+                border: '1px solid var(--border)',
+                touchAction: 'none',
+              }}
               onPointerDown={startBmiDrag}
             >
               {(() => {
@@ -1230,28 +1445,33 @@ export function TodayTab({ state, updateState }: Props) {
               })()}
             </div>
 
-            <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 8, marginBottom: 2 }}>
+            <div
+              className="row small muted"
+              style={{ justifyContent: 'space-between', marginTop: 8, marginBottom: 2 }}
+            >
               <span>
                 {formatWeight(bmiDragKg, state.weightUnit)} → BMI{' '}
-                <strong>
-                  {calcBMI(bmiDragKg, state.profile.heightCm)?.toFixed(1) ?? '—'}
-                </strong>{' '}
-                ·{' '}
+                <strong>{calcBMI(bmiDragKg, state.profile.heightCm)?.toFixed(1) ?? '—'}</strong> ·{' '}
                 {bmiCategory(calcBMI(bmiDragKg, state.profile.heightCm) ?? 0)}
               </span>
               <span>
-                {(bmiDragKg - (latest?.weightKg ?? 0)) > 0 ? '+' : ''}{(
-                  bmiDragKg - (latest?.weightKg ?? 0)
-                ).toFixed(1)} vs current
+                {bmiDragKg - (latest?.weightKg ?? 0) > 0 ? '+' : ''}
+                {(bmiDragKg - (latest?.weightKg ?? 0)).toFixed(1)} vs current
               </span>
             </div>
             <div className="row small muted" style={{ justifyContent: 'center', marginBottom: 6 }}>
               <span>
                 Healthy range:{' '}
                 <strong>
-                  {toDisplayWeight(18.5 * (state.profile.heightCm / 100) ** 2, state.weightUnit).toFixed(0)}
+                  {toDisplayWeight(
+                    18.5 * (state.profile.heightCm / 100) ** 2,
+                    state.weightUnit
+                  ).toFixed(0)}
                   –{' '}
-                  {toDisplayWeight(24.9 * (state.profile.heightCm / 100) ** 2, state.weightUnit).toFixed(0)}{' '}
+                  {toDisplayWeight(
+                    24.9 * (state.profile.heightCm / 100) ** 2,
+                    state.weightUnit
+                  ).toFixed(0)}{' '}
                   {state.weightUnit}
                 </strong>{' '}
                 (BMI 18.5–24.9)
@@ -1265,7 +1485,9 @@ export function TodayTab({ state, updateState }: Props) {
           <div className="card col" style={{ gap: 10, marginTop: 12 }}>
             <div className="row between">
               <h2 style={{ margin: 0, fontSize: 15 }}>Weight Progress</h2>
-              <button className="btn btn-sm" onClick={() => setActiveGraph(null)}>Close</button>
+              <button className="btn btn-sm" onClick={() => setActiveGraph(null)}>
+                Close
+              </button>
             </div>
             <div className="segmented" style={{ width: 250, marginBottom: 6 }}>
               {(['mid', 'fast', 'slow', 'none'] as const).map((k) => (
@@ -1289,7 +1511,17 @@ export function TodayTab({ state, updateState }: Props) {
                 </button>
               ))}
             </div>
-            <div style={{ height: 230, width: '100%', borderRadius: 10, border: '1px solid var(--border)', overflow: 'hidden', position: 'relative', background: 'var(--surface)' }}>
+            <div
+              style={{
+                height: 230,
+                width: '100%',
+                borderRadius: 10,
+                border: '1px solid var(--border)',
+                overflow: 'hidden',
+                position: 'relative',
+                background: 'var(--surface)',
+              }}
+            >
               {(() => {
                 let pts = sortedWeights;
                 if (weightRange !== 0) {
@@ -1323,10 +1555,15 @@ export function TodayTab({ state, updateState }: Props) {
                 const firstYear = new Date(firstTs).getFullYear();
                 const fmtTick = (ts: number) => {
                   const d = new Date(ts);
-                  if (spanDays < 60) return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+                  if (spanDays < 60)
+                    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
                   if (spanDays < 730) {
                     return d.getFullYear() !== firstYear
-                      ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+                      ? d.toLocaleDateString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })
                       : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
                   }
                   return d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
@@ -1334,8 +1571,9 @@ export function TodayTab({ state, updateState }: Props) {
 
                 // Evenly spaced time ticks across the span (not tied to point count)
                 const tickCount = 6;
-                const tickTss = Array.from({ length: tickCount }, (_, i) =>
-                  firstTs + (i / Math.max(tickCount - 1, 1)) * (lastTs - firstTs)
+                const tickTss = Array.from(
+                  { length: tickCount },
+                  (_, i) => firstTs + (i / Math.max(tickCount - 1, 1)) * (lastTs - firstTs)
                 );
 
                 // Target pace zone: slow (min) to fast (max) weekly loss boundaries from start weight
@@ -1350,7 +1588,10 @@ export function TodayTab({ state, updateState }: Props) {
                 };
 
                 // Build slow→fast pace zone polygon (slow line up to end, fast line back to start)
-                const zoneEndTs = Math.min(firstTs + ((paceStartKg - targetKg) / pacePerDay(maxPace)) * 86400_000, showEndTs);
+                const zoneEndTs = Math.min(
+                  firstTs + ((paceStartKg - targetKg) / pacePerDay(maxPace)) * 86400_000,
+                  showEndTs
+                );
                 const zonePts = [28, yFor(paceLineAt(firstTs, minPace))];
                 for (let i = 0; i <= 6; i++) {
                   const ts = firstTs + (i / 6) * (zoneEndTs - firstTs);
@@ -1363,59 +1604,65 @@ export function TodayTab({ state, updateState }: Props) {
                 zonePts.push(28, yFor(paceLineAt(firstTs, maxPace)));
 
                 const paceLine =
-                  paceChoice !== 'none' && paceStartKg > targetKg
-                    ? (
-                        <>
-                          {/* Target pace zone band (slow → fast) */}
-                          <polyline points={zonePts.join(' ')} fill="var(--green-soft)" stroke="none" opacity="0.35" />
-                          {/* Slow pace boundary */}
-                          <line
-                            x1={xForTs(firstTs)}
-                            y1={yFor(paceLineAt(firstTs, minPace))}
-                            x2={xForTs(zoneEndTs)}
-                            y2={yFor(paceLineAt(zoneEndTs, minPace))}
-                            stroke="var(--green)"
-                            strokeWidth={1.5}
-                            strokeDasharray="3 3"
-                            opacity="0.6"
-                          />
-                          {/* Fast pace boundary */}
-                          <line
-                            x1={xForTs(firstTs)}
-                            y1={yFor(paceLineAt(firstTs, maxPace))}
-                            x2={xForTs(zoneEndTs)}
-                            y2={yFor(paceLineAt(zoneEndTs, maxPace))}
-                            stroke="var(--green)"
-                            strokeWidth={1.5}
-                            strokeDasharray="3 3"
-                            opacity="0.6"
-                          />
-                          {/* Mid pace line (selected speed) */}
-                          <line
-                            x1={xForTs(firstTs)}
-                            y1={yFor(paceLineAt(firstTs, midPace))}
-                            x2={xForTs(zoneEndTs)}
-                            y2={yFor(paceLineAt(zoneEndTs, midPace))}
-                            stroke="var(--green)"
-                            strokeWidth={2.5}
-                            strokeDasharray="6 4"
-                          />
-                          <text
-                            x={xForTs(zoneEndTs) - 2}
-                            y={Math.max(18, yFor(paceLineAt(zoneEndTs, midPace)) - 4)}
-                            textAnchor="end"
-                            fill="var(--green)"
-                            fontSize="8"
-                            fontWeight={700}
-                          >
-                            Target pace
-                          </text>
-                        </>
-                      )
-                    : null;
+                  paceChoice !== 'none' && paceStartKg > targetKg ? (
+                    <>
+                      {/* Target pace zone band (slow → fast) */}
+                      <polyline
+                        points={zonePts.join(' ')}
+                        fill="var(--green-soft)"
+                        stroke="none"
+                        opacity="0.35"
+                      />
+                      {/* Slow pace boundary */}
+                      <line
+                        x1={xForTs(firstTs)}
+                        y1={yFor(paceLineAt(firstTs, minPace))}
+                        x2={xForTs(zoneEndTs)}
+                        y2={yFor(paceLineAt(zoneEndTs, minPace))}
+                        stroke="var(--green)"
+                        strokeWidth={1.5}
+                        strokeDasharray="3 3"
+                        opacity="0.6"
+                      />
+                      {/* Fast pace boundary */}
+                      <line
+                        x1={xForTs(firstTs)}
+                        y1={yFor(paceLineAt(firstTs, maxPace))}
+                        x2={xForTs(zoneEndTs)}
+                        y2={yFor(paceLineAt(zoneEndTs, maxPace))}
+                        stroke="var(--green)"
+                        strokeWidth={1.5}
+                        strokeDasharray="3 3"
+                        opacity="0.6"
+                      />
+                      {/* Mid pace line (selected speed) */}
+                      <line
+                        x1={xForTs(firstTs)}
+                        y1={yFor(paceLineAt(firstTs, midPace))}
+                        x2={xForTs(zoneEndTs)}
+                        y2={yFor(paceLineAt(zoneEndTs, midPace))}
+                        stroke="var(--green)"
+                        strokeWidth={2.5}
+                        strokeDasharray="6 4"
+                      />
+                      <text
+                        x={xForTs(zoneEndTs) - 2}
+                        y={Math.max(18, yFor(paceLineAt(zoneEndTs, midPace)) - 4)}
+                        textAnchor="end"
+                        fill="var(--green)"
+                        fontSize="8"
+                        fontWeight={700}
+                      >
+                        Target pace
+                      </text>
+                    </>
+                  ) : null;
 
                 const dailyPath = pts
-                  .map((p) => `${xForTs(new Date(p.date).getTime()).toFixed(1)},${yFor(p.weightKg).toFixed(1)}`)
+                  .map(
+                    (p) =>
+                      `${xForTs(new Date(p.date).getTime()).toFixed(1)},${yFor(p.weightKg).toFixed(1)}`
+                  )
                   .join(' ');
 
                 // Filled area under the actual weight line down to minKg baseline
@@ -1423,7 +1670,12 @@ export function TodayTab({ state, updateState }: Props) {
 
                 return (
                   <div style={{ padding: 12 }}>
-                    <svg width="100%" height="200" viewBox="0 0 100 200" style={{ display: 'block' }}>
+                    <svg
+                      width="100%"
+                      height="200"
+                      viewBox="0 0 100 200"
+                      style={{ display: 'block' }}
+                    >
                       <defs>
                         <linearGradient id="weightGrad" x1="0" x2="0" y1="0" y2="1">
                           <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.25" />
@@ -1434,8 +1686,22 @@ export function TodayTab({ state, updateState }: Props) {
                       {/* Horizontal grid lines (full width, subtle) */}
                       {yGrid.map((kg, i) => (
                         <g key={i}>
-                          <line x1={28} x2={100} y1={yFor(kg)} y2={yFor(kg)} stroke="var(--border)" strokeWidth={1} opacity="0.35" />
-                          <text x={24} y={yFor(kg) + 3} textAnchor="end" fill="var(--muted)" fontSize={8}>
+                          <line
+                            x1={28}
+                            x2={100}
+                            y1={yFor(kg)}
+                            y2={yFor(kg)}
+                            stroke="var(--border)"
+                            strokeWidth={1}
+                            opacity="0.35"
+                          />
+                          <text
+                            x={24}
+                            y={yFor(kg) + 3}
+                            textAnchor="end"
+                            fill="var(--muted)"
+                            fontSize={8}
+                          >
                             {toDisplayWeight(kg, state.weightUnit).toFixed(0)}
                           </text>
                         </g>
@@ -1448,7 +1714,14 @@ export function TodayTab({ state, updateState }: Props) {
                       <polyline points={areaPts.join(' ')} fill="url(#weightGrad)" stroke="none" />
 
                       {/* Actual weight line */}
-                      <polyline points={dailyPath} fill="none" stroke="var(--accent)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                      <polyline
+                        points={dailyPath}
+                        fill="none"
+                        stroke="var(--accent)"
+                        strokeWidth={3}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
 
                       {/* Weight points */}
                       {pts.map((p, i) => {
@@ -1456,7 +1729,17 @@ export function TodayTab({ state, updateState }: Props) {
                         const cy = yFor(p.weightKg);
                         const isHovered = hoveredWeightIdx === i;
                         const ts = new Date(p.date).getTime();
-                        const paceW = paceChoice !== 'none' && paceStartKg > targetKg ? paceLineAt(ts, paceChoice === 'fast' ? maxPace : paceChoice === 'slow' ? minPace : midPace) : null;
+                        const paceW =
+                          paceChoice !== 'none' && paceStartKg > targetKg
+                            ? paceLineAt(
+                                ts,
+                                paceChoice === 'fast'
+                                  ? maxPace
+                                  : paceChoice === 'slow'
+                                    ? minPace
+                                    : midPace
+                              )
+                            : null;
                         const onMove = (e: React.MouseEvent) => {
                           const rect = e.currentTarget.getBoundingClientRect();
                           setHoveredWeightIdx(i);
@@ -1465,20 +1748,60 @@ export function TodayTab({ state, updateState }: Props) {
                             y: rect.top - 42,
                             html: (
                               <div key={p.id}>
-                                <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 2 }}>{fmtTick(ts)}</div>
+                                <div
+                                  style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 2 }}
+                                >
+                                  {fmtTick(ts)}
+                                </div>
                                 <div style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
-                                  <span style={{ color: 'var(--accent)', fontWeight: 800, fontSize: 13 }}>{toDisplayWeight(p.weightKg, state.weightUnit).toFixed(1)} {state.weightUnit}</span>
-                                  <span style={{ color: 'var(--muted)', fontSize: 10 }}>Actual</span>
+                                  <span
+                                    style={{
+                                      color: 'var(--accent)',
+                                      fontWeight: 800,
+                                      fontSize: 13,
+                                    }}
+                                  >
+                                    {toDisplayWeight(p.weightKg, state.weightUnit).toFixed(1)}{' '}
+                                    {state.weightUnit}
+                                  </span>
+                                  <span style={{ color: 'var(--muted)', fontSize: 10 }}>
+                                    Actual
+                                  </span>
                                   {paceW !== null && (
                                     <>
-                                      <span style={{ color: 'var(--green)', fontWeight: 800, fontSize: 13 }}>{toDisplayWeight(paceW, state.weightUnit).toFixed(1)} {state.weightUnit}</span>
-                                      <span style={{ color: 'var(--muted)', fontSize: 10 }}>Pace</span>
+                                      <span
+                                        style={{
+                                          color: 'var(--green)',
+                                          fontWeight: 800,
+                                          fontSize: 13,
+                                        }}
+                                      >
+                                        {toDisplayWeight(paceW, state.weightUnit).toFixed(1)}{' '}
+                                        {state.weightUnit}
+                                      </span>
+                                      <span style={{ color: 'var(--muted)', fontSize: 10 }}>
+                                        Pace
+                                      </span>
                                     </>
                                   )}
                                 </div>
                                 {paceW !== null && (
-                                  <div style={{ fontSize: 10, color: p.weightKg <= paceW ? 'var(--green)' : 'var(--orange)', marginTop: 2 }}>
-                                    {p.weightKg <= paceW ? 'On or ahead of pace' : 'Behind pace by ' + toDisplayWeight(p.weightKg - paceW, state.weightUnit).toFixed(1) + ' ' + state.weightUnit}
+                                  <div
+                                    style={{
+                                      fontSize: 10,
+                                      color: p.weightKg <= paceW ? 'var(--green)' : 'var(--orange)',
+                                      marginTop: 2,
+                                    }}
+                                  >
+                                    {p.weightKg <= paceW
+                                      ? 'On or ahead of pace'
+                                      : 'Behind pace by ' +
+                                        toDisplayWeight(
+                                          p.weightKg - paceW,
+                                          state.weightUnit
+                                        ).toFixed(1) +
+                                        ' ' +
+                                        state.weightUnit}
                                   </div>
                                 )}
                               </div>
@@ -1486,7 +1809,13 @@ export function TodayTab({ state, updateState }: Props) {
                           });
                         };
                         return (
-                          <g key={p.id} onMouseOut={() => { setHoveredWeightIdx(null); setWeightTooltip(null); }}>
+                          <g
+                            key={p.id}
+                            onMouseOut={() => {
+                              setHoveredWeightIdx(null);
+                              setWeightTooltip(null);
+                            }}
+                          >
                             <circle
                               cx={cx}
                               cy={cy}
@@ -1547,13 +1876,27 @@ export function TodayTab({ state, updateState }: Props) {
                           pointerEvents: 'none',
                         }}
                       >
-                        <div style={{ padding: '6px 10px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 12, color: 'var(--text)', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', minWidth: '140px' }}>
+                        <div
+                          style={{
+                            padding: '6px 10px',
+                            background: 'var(--surface)',
+                            border: '1px solid var(--border)',
+                            borderRadius: 10,
+                            fontSize: 12,
+                            color: 'var(--text)',
+                            boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                            minWidth: '140px',
+                          }}
+                        >
                           {weightTooltip.html}
                         </div>
                       </div>
                     )}
 
-                    <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 7, textAlign: 'center' }}>
+                    <div
+                      className="row small muted"
+                      style={{ justifyContent: 'space-between', marginTop: 7, textAlign: 'center' }}
+                    >
                       {tickTss.map((ts, i) => (
                         <span key={i} style={{ flex: 1, fontSize: 9, textAlign: 'center' }}>
                           {fmtTick(ts)}
@@ -1561,21 +1904,49 @@ export function TodayTab({ state, updateState }: Props) {
                       ))}
                     </div>
 
-                    <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 8, gap: 10 }}>
+                    <div
+                      className="row small muted"
+                      style={{ justifyContent: 'space-between', marginTop: 8, gap: 10 }}
+                    >
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ display: 'inline-block', width: 10, height: 3, background: 'var(--accent)' }} />
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            width: 10,
+                            height: 3,
+                            background: 'var(--accent)',
+                          }}
+                        />
                         Actual weight
                       </span>
                       {paceChoice !== 'none' && (
                         <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ display: 'inline-block', width: 12, height: 0, borderTop: '3px dashed var(--green)' }} />
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              width: 12,
+                              height: 0,
+                              borderTop: '3px dashed var(--green)',
+                            }}
+                          />
                           {paceChoice[0].toUpperCase() + paceChoice.slice(1)} pace zone
                         </span>
                       )}
                       <span>
                         Weekly change:{' '}
-                        <strong style={{ color: weeklyDelta !== null ? (weeklyDelta <= 0 ? 'var(--green)' : 'var(--red)') : undefined }}>
-                          {weeklyDelta !== null ? `${weeklyDelta >= 0 ? '+' : ''}${toDisplayWeight(weeklyDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}` : '—'}
+                        <strong
+                          style={{
+                            color:
+                              weeklyDelta !== null
+                                ? weeklyDelta <= 0
+                                  ? 'var(--green)'
+                                  : 'var(--red)'
+                                : undefined,
+                          }}
+                        >
+                          {weeklyDelta !== null
+                            ? `${weeklyDelta >= 0 ? '+' : ''}${toDisplayWeight(weeklyDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}`
+                            : '—'}
                         </strong>
                       </span>
                     </div>
@@ -1590,7 +1961,9 @@ export function TodayTab({ state, updateState }: Props) {
         {(() => {
           const startTs = new Date(`${state.profile.startDate}T12:00:00`).getTime();
           const selTs = new Date(`${todayKey}T12:00:00`).getTime();
-          const daysElapsed = Number.isFinite(startTs) ? Math.max(0, (selTs - startTs) / 86400_000) : 0;
+          const daysElapsed = Number.isFinite(startTs)
+            ? Math.max(0, (selTs - startTs) / 86400_000)
+            : 0;
           const minPace = state.profile.paceMinKgPerWeek;
           const maxPace = state.profile.paceMaxKgPerWeek;
           const midPace = (minPace + maxPace) / 2;
@@ -1623,7 +1996,8 @@ export function TodayTab({ state, updateState }: Props) {
                       {formatWeight(paceMidKg, state.weightUnit)}
                     </strong>
                     <span className="small muted" style={{ fontSize: 12 }}>
-                      zone {toDisplayWeight(paceFastKg, state.weightUnit).toFixed(1)}–{toDisplayWeight(paceSlowKg, state.weightUnit).toFixed(1)} {state.weightUnit}
+                      zone {toDisplayWeight(paceFastKg, state.weightUnit).toFixed(1)}–
+                      {toDisplayWeight(paceSlowKg, state.weightUnit).toFixed(1)} {state.weightUnit}
                     </span>
                   </div>
                 </div>
@@ -1638,7 +2012,10 @@ export function TodayTab({ state, updateState }: Props) {
                     : `${toDisplayWeight(diffKg, state.weightUnit).toFixed(2)} ${state.weightUnit} above ${midPace.toFixed(2)} kg/wk pace`}
                 </span>
                 <span>
-                  Next 7d goal: <strong style={{ color: 'var(--text)' }}>{formatWeight(nextWeekTargetKg, state.weightUnit)}</strong>
+                  Next 7d goal:{' '}
+                  <strong style={{ color: 'var(--text)' }}>
+                    {formatWeight(nextWeekTargetKg, state.weightUnit)}
+                  </strong>
                 </span>
               </div>
             </div>
@@ -1678,7 +2055,11 @@ export function TodayTab({ state, updateState }: Props) {
                 style={{ padding: '4px 6px', fontSize: 11.5 }}
                 onClick={() => setChecklistFilter(f)}
               >
-                {f === 'all' ? 'All' : f === 'pending' ? `Left (${pendingCount})` : `Done (${doneCount})`}
+                {f === 'all'
+                  ? 'All'
+                  : f === 'pending'
+                    ? `Left (${pendingCount})`
+                    : `Done (${doneCount})`}
               </button>
             ))}
           </div>
@@ -1742,7 +2123,9 @@ export function TodayTab({ state, updateState }: Props) {
         )}
         {visibleBlocks.length === 0 && (
           <div className="muted" style={{ padding: '8px 0' }}>
-            {checklistFilter === 'pending' ? 'Everything is complete for today!' : 'No matching items.'}
+            {checklistFilter === 'pending'
+              ? 'Everything is complete for today!'
+              : 'No matching items.'}
           </div>
         )}
         {visibleBlocks.map((block) => {
@@ -1790,7 +2173,9 @@ export function TodayTab({ state, updateState }: Props) {
                           : `${formatMinutes(block.startMinutes)}–${formatMinutes(block.endMinutes)}`}
                       </span>
                       {st.current > 0 && (
-                        <span style={{ color: 'var(--orange)', fontWeight: 600 }}>🔥 {st.current}d</span>
+                        <span style={{ color: 'var(--orange)', fontWeight: 600 }}>
+                          🔥 {st.current}d
+                        </span>
                       )}
                     </div>
                   </div>
@@ -1843,7 +2228,8 @@ export function TodayTab({ state, updateState }: Props) {
                   )}
                   {block.kind === 'strength' || block.kind === 'recovery' ? (
                     (() => {
-                      const ids = block.kind === 'strength' ? state.strengthPlan : state.recoveryPlan;
+                      const ids =
+                        block.kind === 'strength' ? state.strengthPlan : state.recoveryPlan;
                       const list = ids
                         .map((id) => EXERCISES.find((e) => e.id === id))
                         .filter((e): e is Exercise => Boolean(e));
@@ -1860,7 +2246,10 @@ export function TodayTab({ state, updateState }: Props) {
                                     switchLocation('gym');
                                   }}
                                 >
-                                  <span className="row" style={{ justifyContent: 'center', gap: 5 }}>
+                                  <span
+                                    className="row"
+                                    style={{ justifyContent: 'center', gap: 5 }}
+                                  >
                                     <Building2 size={14} /> Gym
                                   </span>
                                 </button>
@@ -1871,7 +2260,10 @@ export function TodayTab({ state, updateState }: Props) {
                                     switchLocation('home');
                                   }}
                                 >
-                                  <span className="row" style={{ justifyContent: 'center', gap: 5 }}>
+                                  <span
+                                    className="row"
+                                    style={{ justifyContent: 'center', gap: 5 }}
+                                  >
                                     <Home size={14} /> Home
                                   </span>
                                 </button>
@@ -1882,18 +2274,30 @@ export function TodayTab({ state, updateState }: Props) {
                                 title="Shuffle workout for selected gear"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  shuffleTodayPlan(block.kind === 'strength' ? 'strength' : 'recovery');
+                                  shuffleTodayPlan(
+                                    block.kind === 'strength' ? 'strength' : 'recovery'
+                                  );
                                 }}
                               >
                                 <Shuffle size={13} /> Shuffle
                               </button>
                             </div>
-                            <div className="row between" style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, letterSpacing: '0.04em' }}>
+                            <div
+                              className="row between"
+                              style={{
+                                fontSize: 11,
+                                color: 'var(--muted)',
+                                fontWeight: 700,
+                                letterSpacing: '0.04em',
+                              }}
+                            >
                               <span>EQUIPMENT I HAVE</span>
                               <span>{ownedSet.size} selected</span>
                             </div>
                             <div className="gear-grid">
-                              {EQUIPMENT_META.filter((m) => state.workoutLocation === 'gym' || m.id !== 'machines').map((item) => {
+                              {EQUIPMENT_META.filter(
+                                (m) => state.workoutLocation === 'gym' || m.id !== 'machines'
+                              ).map((item) => {
                                 const active = ownedSet.has(item.id);
                                 return (
                                   <button
@@ -1906,7 +2310,13 @@ export function TodayTab({ state, updateState }: Props) {
                                     }}
                                   >
                                     <span className="gear-chip-dot">{active ? '✓' : ''}</span>
-                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    <span
+                                      style={{
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                        whiteSpace: 'nowrap',
+                                      }}
+                                    >
                                       {item.label}
                                     </span>
                                   </button>
@@ -1927,12 +2337,14 @@ export function TodayTab({ state, updateState }: Props) {
                             >
                               <strong style={{ color: 'var(--accent)' }}>Warm-Up (4 min):</strong>{' '}
                               <span className="muted">
-                                10 BW squats · 10 hip hinges · 10 arm circles · 1 light goblet set @ 6–8 kg
+                                10 BW squats · 10 hip hinges · 10 arm circles · 1 light goblet set @
+                                6–8 kg
                               </span>
                             </div>
                           )}
                           {(() => {
-                            const dayType: 'strength' | 'recovery' = block.kind === 'strength' ? 'strength' : 'recovery';
+                            const dayType: 'strength' | 'recovery' =
+                              block.kind === 'strength' ? 'strength' : 'recovery';
                             const sessionId = `today-wo-${todayKey}-${dayType}`;
                             const priorWorkouts = state.workouts.filter((w) => w.id !== sessionId);
                             return (
@@ -1946,7 +2358,11 @@ export function TodayTab({ state, updateState }: Props) {
                                   const shownLoad = ov?.loadKg ?? target.loadKg;
                                   const shownMin = ov?.minutes ?? target.minutes;
                                   const wasAdjusted = Boolean(
-                                    ov && (ov.skipped || ov.reps !== undefined || ov.loadKg !== undefined || ov.minutes !== undefined)
+                                    ov &&
+                                    (ov.skipped ||
+                                      ov.reps !== undefined ||
+                                      ov.loadKg !== undefined ||
+                                      ov.minutes !== undefined)
                                   );
 
                                   return (
@@ -1979,14 +2395,22 @@ export function TodayTab({ state, updateState }: Props) {
                                               setAdjustingExId(isAdjOpen ? null : ex.id);
                                             }}
                                           >
-                                            {isAdjOpen ? 'Close' : wasAdjusted ? 'Edited' : 'Adjust'}
+                                            {isAdjOpen
+                                              ? 'Close'
+                                              : wasAdjusted
+                                                ? 'Edited'
+                                                : 'Adjust'}
                                           </button>
                                           <a
                                             href={exerciseVideoURL(ex)}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="btn btn-sm"
-                                            style={{ textDecoration: 'none', padding: '3px 7px', fontSize: 11 }}
+                                            style={{
+                                              textDecoration: 'none',
+                                              padding: '3px 7px',
+                                              fontSize: 11,
+                                            }}
                                             onClick={(e) => e.stopPropagation()}
                                           >
                                             <Video size={12} /> Video
@@ -1994,8 +2418,16 @@ export function TodayTab({ state, updateState }: Props) {
                                         </div>
                                       </div>
 
-                                      <div className="row between small" style={{ gap: 6, flexWrap: 'wrap' }}>
-                                        <span style={{ color: isSkipped ? 'var(--orange)' : 'var(--accent)', fontWeight: 700 }}>
+                                      <div
+                                        className="row between small"
+                                        style={{ gap: 6, flexWrap: 'wrap' }}
+                                      >
+                                        <span
+                                          style={{
+                                            color: isSkipped ? 'var(--orange)' : 'var(--accent)',
+                                            fontWeight: 700,
+                                          }}
+                                        >
                                           {isSkipped
                                             ? 'Skipped today'
                                             : ex.defaultMinutes > 0
@@ -2006,8 +2438,18 @@ export function TodayTab({ state, updateState }: Props) {
                                                     : 'Bodyweight'
                                                 }`}
                                         </span>
-                                        <span style={{ fontSize: 11, color: wasAdjusted ? 'var(--orange)' : 'var(--green)', fontWeight: 600 }}>
-                                          {isSkipped ? 'Skipped' : wasAdjusted ? 'Adjusted' : 'Hit Target ✓'}
+                                        <span
+                                          style={{
+                                            fontSize: 11,
+                                            color: wasAdjusted ? 'var(--orange)' : 'var(--green)',
+                                            fontWeight: 600,
+                                          }}
+                                        >
+                                          {isSkipped
+                                            ? 'Skipped'
+                                            : wasAdjusted
+                                              ? 'Adjusted'
+                                              : 'Hit Target ✓'}
                                         </span>
                                       </div>
 
@@ -2027,7 +2469,8 @@ export function TodayTab({ state, updateState }: Props) {
                                           onClick={(e) => e.stopPropagation()}
                                         >
                                           <span className="small muted" style={{ fontSize: 11.5 }}>
-                                            Couldn&apos;t hit the target? Enter what you actually did:
+                                            Couldn&apos;t hit the target? Enter what you actually
+                                            did:
                                           </span>
                                           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                                             {ex.defaultMinutes > 0 ? (
@@ -2036,12 +2479,20 @@ export function TodayTab({ state, updateState }: Props) {
                                                   className="input"
                                                   type="number"
                                                   inputMode="numeric"
-                                                  style={{ width: 82, padding: '6px 8px', fontSize: 12.5 }}
+                                                  style={{
+                                                    width: 82,
+                                                    padding: '6px 8px',
+                                                    fontSize: 12.5,
+                                                  }}
                                                   value={shownMin}
                                                   onChange={(e) =>
                                                     setWorkoutOverrides((prev) => ({
                                                       ...prev,
-                                                      [ex.id]: { ...prev[ex.id], minutes: Number(e.target.value) || 0, skipped: false },
+                                                      [ex.id]: {
+                                                        ...prev[ex.id],
+                                                        minutes: Number(e.target.value) || 0,
+                                                        skipped: false,
+                                                      },
                                                     }))
                                                   }
                                                 />
@@ -2053,12 +2504,20 @@ export function TodayTab({ state, updateState }: Props) {
                                                   className="input"
                                                   type="number"
                                                   inputMode="numeric"
-                                                  style={{ width: 68, padding: '6px 8px', fontSize: 12.5 }}
+                                                  style={{
+                                                    width: 68,
+                                                    padding: '6px 8px',
+                                                    fontSize: 12.5,
+                                                  }}
                                                   value={shownReps}
                                                   onChange={(e) =>
                                                     setWorkoutOverrides((prev) => ({
                                                       ...prev,
-                                                      [ex.id]: { ...prev[ex.id], reps: Number(e.target.value) || 0, skipped: false },
+                                                      [ex.id]: {
+                                                        ...prev[ex.id],
+                                                        reps: Number(e.target.value) || 0,
+                                                        skipped: false,
+                                                      },
                                                     }))
                                                   }
                                                 />
@@ -2068,12 +2527,20 @@ export function TodayTab({ state, updateState }: Props) {
                                                   type="number"
                                                   inputMode="decimal"
                                                   step="0.5"
-                                                  style={{ width: 74, padding: '6px 8px', fontSize: 12.5 }}
+                                                  style={{
+                                                    width: 74,
+                                                    padding: '6px 8px',
+                                                    fontSize: 12.5,
+                                                  }}
                                                   value={shownLoad}
                                                   onChange={(e) =>
                                                     setWorkoutOverrides((prev) => ({
                                                       ...prev,
-                                                      [ex.id]: { ...prev[ex.id], loadKg: Number(e.target.value) || 0, skipped: false },
+                                                      [ex.id]: {
+                                                        ...prev[ex.id],
+                                                        loadKg: Number(e.target.value) || 0,
+                                                        skipped: false,
+                                                      },
                                                     }))
                                                   }
                                                 />
@@ -2123,10 +2590,14 @@ export function TodayTab({ state, updateState }: Props) {
                                   }}
                                 >
                                   <CheckCircle2 size={16} />
-                                  {status === 'done' ? 'Update Workout Log & Close' : 'Mark Workout Done & Save to Log'}
+                                  {status === 'done'
+                                    ? 'Update Workout Log & Close'
+                                    : 'Mark Workout Done & Save to Log'}
                                 </button>
                                 <div className="small muted" style={{ fontSize: 11.5 }}>
-                                  Hit all target numbers? Just tap Done above — no typing needed. It saves directly to your Workouts Log and auto-progresses next session.
+                                  Hit all target numbers? Just tap Done above — no typing needed. It
+                                  saves directly to your Workouts Log and auto-progresses next
+                                  session.
                                 </div>
                               </>
                             );
@@ -2139,7 +2610,11 @@ export function TodayTab({ state, updateState }: Props) {
                       const lower = block.title.toLowerCase();
                       const isBreakfast = lower.includes('breakfast');
                       const isDinner = lower.includes('dinner');
-                      const mealKind: MealType = isBreakfast ? 'breakfast' : isDinner ? 'dinner' : 'lunch';
+                      const mealKind: MealType = isBreakfast
+                        ? 'breakfast'
+                        : isDinner
+                          ? 'dinner'
+                          : 'lunch';
                       const slotMeals = todayMeals.filter((m) => m.meal === mealKind);
                       const matchingRecipes = allRecipes
                         .filter((r) => r.mealType === mealKind)
@@ -2291,17 +2766,28 @@ export function TodayTab({ state, updateState }: Props) {
                             </div>
                             <PlateVisual compact meal={mealKind} />
                             <div className="small">
-                              <strong style={{ color: 'var(--green)' }}>½ Plate (50%) Veggies:</strong> {vegNote}
+                              <strong style={{ color: 'var(--green)' }}>
+                                ½ Plate (50%) Veggies:
+                              </strong>{' '}
+                              {vegNote}
                             </div>
                             <div className="small">
-                              <strong style={{ color: 'var(--accent)' }}>⅓ Plate (30%) Protein:</strong> {proteinNote}
+                              <strong style={{ color: 'var(--accent)' }}>
+                                ⅓ Plate (30%) Protein:
+                              </strong>{' '}
+                              {proteinNote}
                             </div>
                             <div className="small">
-                              <strong style={{ color: 'var(--orange)' }}>⅙ Plate (15%) Carbs:</strong> {carbNote}
+                              <strong style={{ color: 'var(--orange)' }}>
+                                ⅙ Plate (15%) Carbs:
+                              </strong>{' '}
+                              {carbNote}
                             </div>
                             <div className="small">
                               <strong style={{ color: 'var(--purple)' }}>Thumb (5%) Fats:</strong>{' '}
-                              {isBreakfast ? '1 tsp measured groundnut oil' : '1–2 tsp measured groundnut / sesame oil'}
+                              {isBreakfast
+                                ? '1 tsp measured groundnut oil'
+                                : '1–2 tsp measured groundnut / sesame oil'}
                             </div>
                           </div>
                         </div>
@@ -2320,7 +2806,8 @@ export function TodayTab({ state, updateState }: Props) {
                         <div className="row between small muted">
                           <span>{block.details}</span>
                           <strong style={{ color: 'var(--blue)', whiteSpace: 'nowrap' }}>
-                            {(waterML / 1000).toFixed(1)} / {(state.waterGoalML / 1000).toFixed(1)} L
+                            {(waterML / 1000).toFixed(1)} / {(state.waterGoalML / 1000).toFixed(1)}{' '}
+                            L
                           </strong>
                         </div>
                       );
@@ -2332,15 +2819,43 @@ export function TodayTab({ state, updateState }: Props) {
                       const steps =
                         period === 'AM'
                           ? [
-                              { name: SKINCARE_AM[0], hint: 'Gentle cleanser · 30s lukewarm rinse, pat lightly damp', wait: 'No wait (0–30 sec) · apply moisturizer while lightly damp' },
-                              { name: SKINCARE_AM[1], hint: 'Lightweight oil-free moisturizer', wait: 'Wait 1–2 min to absorb before SPF' },
-                              { name: SKINCARE_AM[2], hint: 'Broad-spectrum SPF 30+ · 2 finger lengths', wait: 'Apply ~15 min before going outdoors' },
-                              { name: SKINCARE_AM_OPTIONAL, hint: 'If used, apply after cleanse before moisturizer', wait: 'Wait 30–60 sec until dry to the touch' },
+                              {
+                                name: SKINCARE_AM[0],
+                                hint: 'Gentle cleanser · 30s lukewarm rinse, pat lightly damp',
+                                wait: 'No wait (0–30 sec) · apply moisturizer while lightly damp',
+                              },
+                              {
+                                name: SKINCARE_AM[1],
+                                hint: 'Lightweight oil-free moisturizer',
+                                wait: 'Wait 1–2 min to absorb before SPF',
+                              },
+                              {
+                                name: SKINCARE_AM[2],
+                                hint: 'Broad-spectrum SPF 30+ · 2 finger lengths',
+                                wait: 'Apply ~15 min before going outdoors',
+                              },
+                              {
+                                name: SKINCARE_AM_OPTIONAL,
+                                hint: 'If used, apply after cleanse before moisturizer',
+                                wait: 'Wait 30–60 sec until dry to the touch',
+                              },
                             ]
                           : [
-                              { name: SKINCARE_PM[0], hint: 'Wash off sunscreen, sweat & oil thoroughly, pat dry', wait: 'Niacinamide: right away · Retinol: wait 1–2 min till dry' },
-                              { name: SKINCARE_PM[1], hint: 'Pea-sized retinoid or niacinamide', wait: 'Wait 1–2 min to settle before moisturizer' },
-                              { name: SKINCARE_PM[2], hint: 'Barrier-repair night moisturizer to lock in hydration', wait: 'Wait 1–2 min to absorb before bed' },
+                              {
+                                name: SKINCARE_PM[0],
+                                hint: 'Wash off sunscreen, sweat & oil thoroughly, pat dry',
+                                wait: 'Niacinamide: right away · Retinol: wait 1–2 min till dry',
+                              },
+                              {
+                                name: SKINCARE_PM[1],
+                                hint: 'Pea-sized retinoid or niacinamide',
+                                wait: 'Wait 1–2 min to settle before moisturizer',
+                              },
+                              {
+                                name: SKINCARE_PM[2],
+                                hint: 'Barrier-repair night moisturizer to lock in hydration',
+                                wait: 'Wait 1–2 min to absorb before bed',
+                              },
                             ];
                       const skinKey = `${todayKey}|${period}`;
                       const doneSet = new Set(state.skincare[skinKey]?.completedSteps ?? []);
@@ -2372,7 +2887,9 @@ export function TodayTab({ state, updateState }: Props) {
                       return (
                         <div className="skin-card">
                           <div className="row between small">
-                            <strong style={{ color: period === 'AM' ? 'var(--orange)' : 'var(--purple)' }}>
+                            <strong
+                              style={{ color: period === 'AM' ? 'var(--orange)' : 'var(--purple)' }}
+                            >
                               {period === 'AM' ? 'AM Protection Steps' : 'PM Repair Steps'}
                             </strong>
                             <span className="muted">
@@ -2391,9 +2908,17 @@ export function TodayTab({ state, updateState }: Props) {
                                 }}
                               >
                                 {checked ? (
-                                  <CheckCircle2 size={18} color="var(--green)" style={{ flexShrink: 0 }} />
+                                  <CheckCircle2
+                                    size={18}
+                                    color="var(--green)"
+                                    style={{ flexShrink: 0 }}
+                                  />
                                 ) : (
-                                  <Circle size={18} color="var(--muted)" style={{ flexShrink: 0 }} />
+                                  <Circle
+                                    size={18}
+                                    color="var(--muted)"
+                                    style={{ flexShrink: 0 }}
+                                  />
                                 )}
                                 <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
                                   <span style={{ fontSize: 13, fontWeight: 600 }}>
@@ -2402,7 +2927,13 @@ export function TodayTab({ state, updateState }: Props) {
                                   <span className="small muted" style={{ fontSize: 11.5 }}>
                                     {s.hint}
                                   </span>
-                                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent)' }}>
+                                  <span
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: 600,
+                                      color: 'var(--accent)',
+                                    }}
+                                  >
                                     ⏱ {s.wait}
                                   </span>
                                 </div>
@@ -2419,10 +2950,22 @@ export function TodayTab({ state, updateState }: Props) {
                         Math.floor((elapsed % 16) / 4)
                       ];
                       const yogaSteps = [
-                        { name: 'Surya Namaskar (Sun Salutation)', cue: '4–5 slow breath-paced rounds · ~5 min' },
-                        { name: 'Cat-Cow + Child’s Pose', cue: 'Decompress spine & shoulders · 2 min' },
-                        { name: 'Cobra + Seated Spinal Twist', cue: 'Open chest & release lower back · 2 min' },
-                        { name: 'Box Breathing / Anulom Vilom', cue: '4s in · 4s hold · 4s out · 4s hold · 5 min' },
+                        {
+                          name: 'Surya Namaskar (Sun Salutation)',
+                          cue: '4–5 slow breath-paced rounds · ~5 min',
+                        },
+                        {
+                          name: 'Cat-Cow + Child’s Pose',
+                          cue: 'Decompress spine & shoulders · 2 min',
+                        },
+                        {
+                          name: 'Cobra + Seated Spinal Twist',
+                          cue: 'Open chest & release lower back · 2 min',
+                        },
+                        {
+                          name: 'Box Breathing / Anulom Vilom',
+                          cue: '4s in · 4s hold · 4s out · 4s hold · 5 min',
+                        },
                       ];
                       return (
                         <div className="col" style={{ gap: 8 }}>
@@ -2536,7 +3079,9 @@ export function TodayTab({ state, updateState }: Props) {
                             </div>
                             {yogaSteps.map((y, idx) => (
                               <div key={y.name} className="small">
-                                <strong>{idx + 1}. {y.name}</strong>{' '}
+                                <strong>
+                                  {idx + 1}. {y.name}
+                                </strong>{' '}
                                 <span className="muted">— {y.cue}</span>
                               </div>
                             ))}
@@ -2559,7 +3104,9 @@ export function TodayTab({ state, updateState }: Props) {
                           }}
                         >
                           <div className="row between small">
-                            <strong style={{ color: 'var(--orange)' }}>Bedtime Reading (Screen-Free)</strong>
+                            <strong style={{ color: 'var(--orange)' }}>
+                              Bedtime Reading (Screen-Free)
+                            </strong>
                             <span className="muted">
                               {loggedRead ? `Logged ${loggedRead.minutes} min` : 'Target 15–20 min'}
                             </span>
@@ -2586,7 +3133,10 @@ export function TodayTab({ state, updateState }: Props) {
                                     ...prev,
                                     readingLogs: {
                                       ...(prev.readingLogs ?? {}),
-                                      [todayKey]: { minutes: mins, book: prev.currentBook || 'Book' },
+                                      [todayKey]: {
+                                        minutes: mins,
+                                        book: prev.currentBook || 'Book',
+                                      },
                                     },
                                     habitLogs: {
                                       ...prev.habitLogs,
@@ -2605,7 +3155,9 @@ export function TodayTab({ state, updateState }: Props) {
                             ))}
                           </div>
                           <div className="small muted">
-                            Tip: Switch to a paper book or warm-light Kindle — reading 15 min before sleep lowers heart rate and helps you fall asleep faster than phone scrolling.
+                            Tip: Switch to a paper book or warm-light Kindle — reading 15 min before
+                            sleep lowers heart rate and helps you fall asleep faster than phone
+                            scrolling.
                           </div>
                         </div>
                       );

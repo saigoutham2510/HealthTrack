@@ -57,14 +57,18 @@ export function ProgressTab({ state, updateState }: Props) {
   const latestWeight = [...state.weights].sort((a, b) => a.date.localeCompare(b.date)).slice(-1)[0];
   const latestMeas = state.measurements[0];
   const [calcHeight, setCalcHeight] = useState(String(state.profile.heightCm));
-  const [calcWeight, setCalcWeight] = useState(String((latestWeight?.weightKg ?? state.profile.startingWeightKg).toFixed(1)));
+  const [calcWeight, setCalcWeight] = useState(
+    String((latestWeight?.weightKg ?? state.profile.startingWeightKg).toFixed(1))
+  );
   const [waist, setWaist] = useState(latestMeas?.waistCm ? String(latestMeas.waistCm) : '');
   const [neck, setNeck] = useState(latestMeas?.neckCm ? String(latestMeas.neckCm) : '');
   const [hips, setHips] = useState(latestMeas?.hipsCm ? String(latestMeas.hipsCm) : '');
   const [chest, setChest] = useState(latestMeas?.chestCm ? String(latestMeas.chestCm) : '');
   const [thigh, setThigh] = useState(latestMeas?.thighCm ? String(latestMeas.thighCm) : '');
   const [measMsg, setMeasMsg] = useState<string | null>(null);
-  const [measMetric, setMeasMetric] = useState<'waistCm' | 'bodyFat' | 'chestCm' | 'hipsCm' | 'thighCm' | 'neckCm'>('waistCm');
+  const [measMetric, setMeasMetric] = useState<
+    'waistCm' | 'bodyFat' | 'chestCm' | 'hipsCm' | 'thighCm' | 'neckCm'
+  >('waistCm');
   const [measUnit, setMeasUnit] = useState<'cm' | 'in'>('cm');
 
   // Wearable importer
@@ -80,7 +84,11 @@ export function ProgressTab({ state, updateState }: Props) {
 
   // Adherence
   const days30 = lastNDays(30);
-  const series30 = days30.map((d) => ({ date: d, key: dateKeyFor(d, tz), value: dayCompletion(state, d) }));
+  const series30 = days30.map((d) => ({
+    date: d,
+    key: dateKeyFor(d, tz),
+    value: dayCompletion(state, d),
+  }));
   const series7 = series30.slice(-7);
   const avg7 = series7.reduce((s, x) => s + x.value, 0) / Math.max(series7.length, 1);
   const avg30 = series30.reduce((s, x) => s + x.value, 0) / Math.max(series30.length, 1);
@@ -99,7 +107,9 @@ export function ProgressTab({ state, updateState }: Props) {
   }
 
   const heatColor = (v: number) =>
-    v <= 0 ? 'rgba(156, 163, 175, 0.22)' : `rgba(22, 163, 74, ${(0.25 + 0.75 * Math.min(v, 1)).toFixed(2)})`;
+    v <= 0
+      ? 'rgba(156, 163, 175, 0.22)'
+      : `rgba(22, 163, 74, ${(0.25 + 0.75 * Math.min(v, 1)).toFixed(2)})`;
 
   // Skincare helpers
   const toggleSkin = (period: 'AM' | 'PM', step: string, required: string[]) => {
@@ -197,16 +207,24 @@ export function ProgressTab({ state, updateState }: Props) {
   const weekWorkouts = state.workouts.filter((w) => new Date(w.date).getTime() >= weekStartTs);
   const weekStrength = weekWorkouts.filter((w) => w.dayType === 'strength').length;
   const weekDrinks = state.drinks.filter((d) => new Date(d.date).getTime() >= weekStartTs);
-  const alcDays = new Set(weekDrinks.filter((d) => d.isAlcohol).map((d) => dateKeyFor(new Date(d.date), tz)));
+  const alcDays = new Set(
+    weekDrinks.filter((d) => d.isAlcohol).map((d) => dateKeyFor(new Date(d.date), tz))
+  );
   const avgWater = Math.round(
-    weekDrinks.filter((d) => d.type === 'water' || d.type === 'electrolytes').reduce((s, d) => s + d.volumeML * d.count, 0) / 7
+    weekDrinks
+      .filter((d) => d.type === 'water' || d.type === 'electrolytes')
+      .reduce((s, d) => s + d.volumeML * d.count, 0) / 7
   );
   const alcStreak = alcoholFreeStreak(state.drinks, state.profile.startDate, tz);
 
   const summaryText = [
     `HealthTrack — Weekly Summary`,
-    rolling7 !== undefined ? `• 7-Day Avg Weight: ${formatWeight(rolling7, state.weightUnit)}` : null,
-    wkDelta !== null ? `• Weekly Change: ${wkDelta >= 0 ? '+' : ''}${toDisplayWeight(wkDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}` : null,
+    rolling7 !== undefined
+      ? `• 7-Day Avg Weight: ${formatWeight(rolling7, state.weightUnit)}`
+      : null,
+    wkDelta !== null
+      ? `• Weekly Change: ${wkDelta >= 0 ? '+' : ''}${toDisplayWeight(wkDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}`
+      : null,
     `• Total Lost: ${formatWeight(lostKg, state.weightUnit)}`,
     `• 7-Day Adherence: ${Math.round(avg7 * 100)}%`,
     `• Workouts: ${weekWorkouts.length} (${weekStrength} strength)`,
@@ -219,7 +237,9 @@ export function ProgressTab({ state, updateState }: Props) {
 
   const shareSummary = async () => {
     if (navigator.share) {
-      await navigator.share({ title: 'HealthTrack Weekly Summary', text: summaryText }).catch(() => {});
+      await navigator
+        .share({ title: 'HealthTrack Weekly Summary', text: summaryText })
+        .catch(() => {});
     } else {
       await navigator.clipboard?.writeText(summaryText);
       setShareMsg('Copied summary to clipboard!');
@@ -228,7 +248,8 @@ export function ProgressTab({ state, updateState }: Props) {
 
   // Weight SVG chart coordinates (true daily calendar timeline)
   const renderWeightChart = () => {
-    if (points.length === 0) return <div className="muted">Log your weight on the Today tab to see the trend.</div>;
+    if (points.length === 0)
+      return <div className="muted">Log your weight on the Today tab to see the trend.</div>;
     const W = 340;
     const H = 198;
     const padL = 44;
@@ -238,7 +259,10 @@ export function ProgressTab({ state, updateState }: Props) {
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
-    const vals = points.flatMap((p) => [toDisplayWeight(p.kg, state.weightUnit), toDisplayWeight(p.rollingAvg, state.weightUnit)]);
+    const vals = points.flatMap((p) => [
+      toDisplayWeight(p.kg, state.weightUnit),
+      toDisplayWeight(p.rollingAvg, state.weightUnit),
+    ]);
     const targetDisp = toDisplayWeight(state.profile.targetWeightKg, state.weightUnit);
     const minY = Math.min(...vals) - 1;
     const maxY = Math.max(...vals) + 1;
@@ -253,7 +277,10 @@ export function ProgressTab({ state, updateState }: Props) {
           ? lastNDays(range).map((d) => dateKeyFor(d, tz))
           : (() => {
               const firstTs = points[0].ts;
-              const lastTs = Math.max(points[points.length - 1].ts, new Date(`${todayKey}T12:00:00`).getTime());
+              const lastTs = Math.max(
+                points[points.length - 1].ts,
+                new Date(`${todayKey}T12:00:00`).getTime()
+              );
               const keys: string[] = [];
               for (let t = firstTs; t <= lastTs + 3600_000; t += 86400_000) {
                 keys.push(dateKeyFor(new Date(t), tz));
@@ -268,25 +295,43 @@ export function ProgressTab({ state, updateState }: Props) {
     const xForTs = (ts: number) => padL + ((ts - minTs) / spanTs) * plotW;
     const yFor = (v: number) => padT + plotH - ((v - minY) / spanY) * plotH;
     const fmtDate = (dateKey: string) =>
-      new Date(`${dateKey}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      new Date(`${dateKey}T12:00:00`).toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+      });
     const fmtShortDay = (dateKey: string) =>
-      new Date(`${dateKey}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      new Date(`${dateKey}T12:00:00`).toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+      });
 
-    const visiblePoints = points.filter((p) => p.ts >= minTs - 43200_000 && p.ts <= maxTs + 43200_000);
+    const visiblePoints = points.filter(
+      (p) => p.ts >= minTs - 43200_000 && p.ts <= maxTs + 43200_000
+    );
     const plotted = visiblePoints.length ? visiblePoints : points;
 
     const dailyPath = plotted
-      .map((p, i) => `${i === 0 ? 'M' : 'L'}${xForTs(p.ts).toFixed(1)},${yFor(toDisplayWeight(p.kg, state.weightUnit)).toFixed(1)}`)
+      .map(
+        (p, i) =>
+          `${i === 0 ? 'M' : 'L'}${xForTs(p.ts).toFixed(1)},${yFor(toDisplayWeight(p.kg, state.weightUnit)).toFixed(1)}`
+      )
       .join(' ');
     const avgPath = plotted
-      .map((p, i) => `${i === 0 ? 'M' : 'L'}${xForTs(p.ts).toFixed(1)},${yFor(toDisplayWeight(p.rollingAvg, state.weightUnit)).toFixed(1)}`)
+      .map(
+        (p, i) =>
+          `${i === 0 ? 'M' : 'L'}${xForTs(p.ts).toFixed(1)},${yFor(toDisplayWeight(p.rollingAvg, state.weightUnit)).toFixed(1)}`
+      )
       .join(' ');
 
     // Target-pace reference line from first plotted weight across the visible window
-    const midPaceKgPerDay = ((state.profile.paceMinKgPerWeek + state.profile.paceMaxKgPerWeek) / 2) / 7;
+    const midPaceKgPerDay =
+      (state.profile.paceMinKgPerWeek + state.profile.paceMaxKgPerWeek) / 2 / 7;
     const firstPt = plotted[0];
     const endDays = Math.max(0, (maxTs - firstPt.ts) / 86400_000);
-    const projectedEndKg = Math.max(state.profile.targetWeightKg, firstPt.kg - midPaceKgPerDay * endDays);
+    const projectedEndKg = Math.max(
+      state.profile.targetWeightKg,
+      firstPt.kg - midPaceKgPerDay * endDays
+    );
     const paceX1 = xForTs(firstPt.ts);
     const paceY1 = yFor(toDisplayWeight(firstPt.kg, state.weightUnit));
     const paceX2 = xForTs(maxTs);
@@ -298,17 +343,25 @@ export function ProgressTab({ state, updateState }: Props) {
         ? dayKeys
         : Array.from({ length: 5 }, (_, s) => dayKeys[Math.round((s * (dayKeys.length - 1)) / 4)]);
 
-    const activeIdx = selectedWeightIdx !== null && selectedWeightIdx < plotted.length ? selectedWeightIdx : plotted.length - 1;
+    const activeIdx =
+      selectedWeightIdx !== null && selectedWeightIdx < plotted.length
+        ? selectedWeightIdx
+        : plotted.length - 1;
     const activePt = plotted[activeIdx];
 
     return (
       <div className="col" style={{ gap: 6 }}>
         {activePt && (
-          <div className="row between small" style={{ background: 'var(--surface-2)', padding: '6px 10px', borderRadius: 8 }}>
+          <div
+            className="row between small"
+            style={{ background: 'var(--surface-2)', padding: '6px 10px', borderRadius: 8 }}
+          >
             <strong>{fmtDate(activePt.dateKey)}</strong>
             <span>
               Daily: <strong>{formatWeight(activePt.kg, state.weightUnit)}</strong> · 7d Avg:{' '}
-              <strong style={{ color: 'var(--accent)' }}>{formatWeight(activePt.rollingAvg, state.weightUnit)}</strong>
+              <strong style={{ color: 'var(--accent)' }}>
+                {formatWeight(activePt.rollingAvg, state.weightUnit)}
+              </strong>
             </span>
           </div>
         )}
@@ -318,7 +371,14 @@ export function ProgressTab({ state, updateState }: Props) {
             const y = yFor(val);
             return (
               <g key={idx}>
-                <line x1={padL} x2={W - padR} y1={y} y2={y} stroke="var(--border)" strokeWidth="1" />
+                <line
+                  x1={padL}
+                  x2={W - padR}
+                  y1={y}
+                  y2={y}
+                  stroke="var(--border)"
+                  strokeWidth="1"
+                />
                 <text x={padL - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="var(--muted)">
                   {val.toFixed(1)}
                 </text>
@@ -345,12 +405,25 @@ export function ProgressTab({ state, updateState }: Props) {
 
           {/* Target weight line */}
           {targetDisp >= minY && targetDisp <= maxY && (
-            <line x1={padL} x2={W - padR} y1={yFor(targetDisp)} y2={yFor(targetDisp)} stroke="var(--green)" strokeDasharray="4 4" />
+            <line
+              x1={padL}
+              x2={W - padR}
+              y1={yFor(targetDisp)}
+              y2={yFor(targetDisp)}
+              stroke="var(--green)"
+              strokeDasharray="4 4"
+            />
           )}
 
           {/* Lines */}
           <path d={dailyPath} fill="none" stroke="var(--muted)" strokeWidth="1.6" opacity="0.65" />
-          <path d={avgPath} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" />
+          <path
+            d={avgPath}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
 
           {/* Data points */}
           {plotted.map((p, i) => {
@@ -358,10 +431,26 @@ export function ProgressTab({ state, updateState }: Props) {
             const cy = yFor(toDisplayWeight(p.kg, state.weightUnit));
             const isSelected = i === activeIdx;
             return (
-              <g key={p.dateKey} style={{ cursor: 'pointer' }} onClick={() => setSelectedWeightIdx(i)}>
-                <circle cx={cx} cy={cy} r={isSelected ? 5 : 3.5} fill={isSelected ? 'var(--accent)' : 'var(--text)'} />
+              <g
+                key={p.dateKey}
+                style={{ cursor: 'pointer' }}
+                onClick={() => setSelectedWeightIdx(i)}
+              >
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={isSelected ? 5 : 3.5}
+                  fill={isSelected ? 'var(--accent)' : 'var(--text)'}
+                />
                 {(plotted.length <= 8 || i === 0 || i === plotted.length - 1 || isSelected) && (
-                  <text x={cx} y={cy - 9} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--text)">
+                  <text
+                    x={cx}
+                    y={cy - 9}
+                    textAnchor="middle"
+                    fontSize="9.5"
+                    fontWeight="700"
+                    fill="var(--text)"
+                  >
                     {toDisplayWeight(p.kg, state.weightUnit).toFixed(1)}
                   </text>
                 )}
@@ -370,14 +459,35 @@ export function ProgressTab({ state, updateState }: Props) {
           })}
 
           {/* X-axis Daily Date & Month ticks */}
-          <line x1={padL} x2={W - padR} y1={H - padB} y2={H - padB} stroke="var(--border)" strokeWidth="1" />
+          <line
+            x1={padL}
+            x2={W - padR}
+            y1={H - padB}
+            y2={H - padB}
+            stroke="var(--border)"
+            strokeWidth="1"
+          />
           {tickKeys.map((key, idx) => {
             const x = xForTs(new Date(`${key}T12:00:00`).getTime());
             const anchor = idx === 0 ? 'start' : idx === tickKeys.length - 1 ? 'end' : 'middle';
             return (
               <g key={key}>
-                <line x1={x} x2={x} y1={H - padB} y2={H - padB + 4} stroke="var(--muted)" strokeWidth="1" />
-                <text x={x} y={H - 12} textAnchor={anchor} fontSize={dayKeys.length <= 8 ? '8.5' : '9.5'} fill="var(--muted)" fontWeight="600">
+                <line
+                  x1={x}
+                  x2={x}
+                  y1={H - padB}
+                  y2={H - padB + 4}
+                  stroke="var(--muted)"
+                  strokeWidth="1"
+                />
+                <text
+                  x={x}
+                  y={H - 12}
+                  textAnchor={anchor}
+                  fontSize={dayKeys.length <= 8 ? '8.5' : '9.5'}
+                  fill="var(--muted)"
+                  fontWeight="600"
+                >
                   {fmtShortDay(key)}
                 </text>
               </g>
@@ -401,7 +511,11 @@ export function ProgressTab({ state, updateState }: Props) {
             ['summary', 'Weekly Card'],
           ] as const
         ).map(([id, label]) => (
-          <button key={id} className={`chip ${section === id ? 'active' : ''}`} onClick={() => setSection(id)}>
+          <button
+            key={id}
+            className={`chip ${section === id ? 'active' : ''}`}
+            onClick={() => setSection(id)}
+          >
             {label}
           </button>
         ))}
@@ -442,39 +556,60 @@ export function ProgressTab({ state, updateState }: Props) {
             const last7Set = new Set(last7Keys);
             const avgWaterL =
               state.drinks
-                .filter((d) => last7Set.has(dateKeyFor(new Date(d.date), tz)) && (d.type === 'water' || d.type === 'electrolytes'))
+                .filter(
+                  (d) =>
+                    last7Set.has(dateKeyFor(new Date(d.date), tz)) &&
+                    (d.type === 'water' || d.type === 'electrolytes')
+                )
                 .reduce((s, d) => s + d.volumeML * d.count, 0) / 7000;
             const proteinDays = last7Keys
               .map((k) => (state.mealLogs?.[k] ?? []).reduce((s, m) => s + m.proteinG, 0))
               .filter((g) => g > 0);
-            const avgProteinG = proteinDays.length ? Math.round(proteinDays.reduce((a, b) => a + b, 0) / proteinDays.length) : null;
+            const avgProteinG = proteinDays.length
+              ? Math.round(proteinDays.reduce((a, b) => a + b, 0) / proteinDays.length)
+              : null;
             const sleepDays = state.wearables
-              .filter((w) => last7Set.has(w.dateKey) && typeof w.sleepHours === 'number' && w.sleepHours > 0)
+              .filter(
+                (w) =>
+                  last7Set.has(w.dateKey) && typeof w.sleepHours === 'number' && w.sleepHours > 0
+              )
               .map((w) => w.sleepHours as number);
-            const avgSleepH = sleepDays.length ? sleepDays.reduce((a, b) => a + b, 0) / sleepDays.length : null;
+            const avgSleepH = sleepDays.length
+              ? sleepDays.reduce((a, b) => a + b, 0) / sleepDays.length
+              : null;
 
-            const plannedPace = (state.profile.paceMinKgPerWeek + state.profile.paceMaxKgPerWeek) / 2;
-            const observedLossPerWk = wkDelta !== null && wkDelta < -0.15 ? Math.abs(wkDelta) : null;
+            const plannedPace =
+              (state.profile.paceMinKgPerWeek + state.profile.paceMaxKgPerWeek) / 2;
+            const observedLossPerWk =
+              wkDelta !== null && wkDelta < -0.15 ? Math.abs(wkDelta) : null;
             const etaPace = observedLossPerWk ?? plannedPace;
-            const etaSource = observedLossPerWk ? `at your ${observedLossPerWk.toFixed(2)} kg/wk pace` : `at target ${plannedPace.toFixed(2)} kg/wk pace`;
+            const etaSource = observedLossPerWk
+              ? `at your ${observedLossPerWk.toFixed(2)} kg/wk pace`
+              : `at target ${plannedPace.toFixed(2)} kg/wk pace`;
 
             const target = state.profile.targetWeightKg;
             const m5 = startKg * 0.95;
             const m10 = startKg * 0.9;
             const nextMilestoneKg = curKg > m5 ? m5 : curKg > m10 ? m10 : target;
-            const nextMilestoneLabel = curKg > m5 ? '5% Milestone' : curKg > m10 ? '10% Milestone' : 'Target Weight';
+            const nextMilestoneLabel =
+              curKg > m5 ? '5% Milestone' : curKg > m10 ? '10% Milestone' : 'Target Weight';
             const kgToNext = Math.max(0, curKg - nextMilestoneKg);
             const weeksToNext = etaPace > 0 ? kgToNext / etaPace : 0;
             const etaDate = new Date(Date.now() + weeksToNext * 7 * 86400_000);
             const etaText =
               kgToNext <= 0.1
                 ? 'Reached!'
-                : etaDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+                : etaDate.toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  });
 
             const paceHeadline =
               wkDelta === null
                 ? 'Log morning weights for 7+ days to unlock your personal pace trend.'
-                : wkDelta <= -state.profile.paceMinKgPerWeek && wkDelta >= -state.profile.paceMaxKgPerWeek
+                : wkDelta <= -state.profile.paceMinKgPerWeek &&
+                    wkDelta >= -state.profile.paceMaxKgPerWeek
                   ? `Right in your sweet spot (${Math.abs(wkDelta).toFixed(2)} kg/wk lost — matches 0.5–1.0 kg/wk target).`
                   : wkDelta < -state.profile.paceMaxKgPerWeek
                     ? `Losing faster than 1.0 kg/wk (${Math.abs(wkDelta).toFixed(2)} kg/wk) — keep protein high to protect muscle.`
@@ -486,21 +621,35 @@ export function ProgressTab({ state, updateState }: Props) {
               <div className="card col" style={{ gap: 8 }}>
                 <div className="row between">
                   <h2 style={{ margin: 0 }}>Weekly Insights &amp; ETA</h2>
-                  <span className="pill" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                  <span
+                    className="pill"
+                    style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  >
                     Local Math
                   </span>
                 </div>
-                <div className="small" style={{ lineHeight: 1.45 }}>{paceHeadline}</div>
+                <div className="small" style={{ lineHeight: 1.45 }}>
+                  {paceHeadline}
+                </div>
                 <div className="grid-2">
                   <div className="tile">
                     <span className="tile-label">{nextMilestoneLabel} ETA</span>
-                    <span className="tile-value" style={{ fontSize: 15, color: 'var(--green)' }}>{etaText}</span>
-                    <span className="tile-sub">{formatWeight(nextMilestoneKg, state.weightUnit)} · {etaSource}</span>
+                    <span className="tile-value" style={{ fontSize: 15, color: 'var(--green)' }}>
+                      {etaText}
+                    </span>
+                    <span className="tile-sub">
+                      {formatWeight(nextMilestoneKg, state.weightUnit)} · {etaSource}
+                    </span>
                   </div>
                   <div className="tile">
                     <span className="tile-label">7-Day Avg Water</span>
-                    <span className="tile-value" style={{ fontSize: 15 }}>{avgWaterL.toFixed(1)} L/d</span>
-                    <span className="tile-sub">Goal {(state.waterGoalML / 1000).toFixed(1)} L · AF streak {alcStreak.current}d</span>
+                    <span className="tile-value" style={{ fontSize: 15 }}>
+                      {avgWaterL.toFixed(1)} L/d
+                    </span>
+                    <span className="tile-sub">
+                      Goal {(state.waterGoalML / 1000).toFixed(1)} L · AF streak {alcStreak.current}
+                      d
+                    </span>
                   </div>
                   <div className="tile">
                     <span className="tile-label">7-Day Avg Protein</span>
@@ -508,7 +657,8 @@ export function ProgressTab({ state, updateState }: Props) {
                       {avgProteinG !== null ? `${avgProteinG} g/d` : '—'}
                     </span>
                     <span className="tile-sub">
-                      Target {Math.round(curKg * state.profile.proteinMinGPerKg)} g/d ({state.profile.proteinMinGPerKg} g/kg)
+                      Target {Math.round(curKg * state.profile.proteinMinGPerKg)} g/d (
+                      {state.profile.proteinMinGPerKg} g/kg)
                     </span>
                   </div>
                   <div className="tile">
@@ -528,37 +678,58 @@ export function ProgressTab({ state, updateState }: Props) {
             <h2 style={{ margin: 0 }}>Milestones</h2>
             {(() => {
               const target = state.profile.targetWeightKg;
-              const pct = startKg > target ? Math.min(Math.max((startKg - curKg) / (startKg - target), 0), 1) : 0;
+              const pct =
+                startKg > target
+                  ? Math.min(Math.max((startKg - curKg) / (startKg - target), 0), 1)
+                  : 0;
               const m5 = startKg * 0.95;
               const m10 = startKg * 0.9;
               return (
                 <>
                   <div className="progress-track">
-                    <div className="progress-fill" style={{ width: `${pct * 100}%`, background: 'var(--green)' }} />
+                    <div
+                      className="progress-fill"
+                      style={{ width: `${pct * 100}%`, background: 'var(--green)' }}
+                    />
                   </div>
-                  <div className="small muted">{Math.round(pct * 100)}% of the way to {formatWeight(target, state.weightUnit)}</div>
+                  <div className="small muted">
+                    {Math.round(pct * 100)}% of the way to {formatWeight(target, state.weightUnit)}
+                  </div>
                   <div className="grid-3">
                     <div className="tile">
                       <span className="tile-label">5% Loss</span>
-                      <span className="tile-value" style={{ fontSize: 15, color: curKg <= m5 ? 'var(--green)' : undefined }}>
+                      <span
+                        className="tile-value"
+                        style={{ fontSize: 15, color: curKg <= m5 ? 'var(--green)' : undefined }}
+                      >
                         {formatWeight(m5, state.weightUnit)}
                       </span>
                     </div>
                     <div className="tile">
                       <span className="tile-label">10% Loss</span>
-                      <span className="tile-value" style={{ fontSize: 15, color: curKg <= m10 ? 'var(--green)' : undefined }}>
+                      <span
+                        className="tile-value"
+                        style={{ fontSize: 15, color: curKg <= m10 ? 'var(--green)' : undefined }}
+                      >
                         {formatWeight(m10, state.weightUnit)}
                       </span>
                     </div>
                     <div className="tile">
                       <span className="tile-label">Target</span>
-                      <span className="tile-value" style={{ fontSize: 15, color: curKg <= target ? 'var(--green)' : undefined }}>
+                      <span
+                        className="tile-value"
+                        style={{
+                          fontSize: 15,
+                          color: curKg <= target ? 'var(--green)' : undefined,
+                        }}
+                      >
                         {formatWeight(target, state.weightUnit)}
                       </span>
                     </div>
                   </div>
                   <div className="small muted">
-                    Target pace: {state.profile.paceMinKgPerWeek}–{state.profile.paceMaxKgPerWeek} kg/week
+                    Target pace: {state.profile.paceMinKgPerWeek}–{state.profile.paceMaxKgPerWeek}{' '}
+                    kg/week
                   </div>
                 </>
               );
@@ -598,7 +769,9 @@ export function ProgressTab({ state, updateState }: Props) {
                   >
                     {Math.round(d.value * 100)}
                   </div>
-                  <span className="small muted">{d.date.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
+                  <span className="small muted">
+                    {d.date.toLocaleDateString(undefined, { weekday: 'narrow' })}
+                  </span>
                 </div>
               ))}
             </div>
@@ -618,19 +791,39 @@ export function ProgressTab({ state, updateState }: Props) {
           {/* Weekly Consistency Chart */}
           <div className="card col" style={{ gap: 8 }}>
             <h2 style={{ margin: 0 }}>Weekly Consistency (8 Weeks)</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 6, alignItems: 'end', height: 130 }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(8, 1fr)',
+                gap: 6,
+                alignItems: 'end',
+                height: 130,
+              }}
+            >
               {weeks.map((w, i) => (
-                <div key={i} className="col" style={{ alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: 3 }}>
+                <div
+                  key={i}
+                  className="col"
+                  style={{
+                    alignItems: 'center',
+                    height: '100%',
+                    justifyContent: 'flex-end',
+                    gap: 3,
+                  }}
+                >
                   <span style={{ fontSize: 10, color: 'var(--muted)' }}>{w.pct}%</span>
                   <div
                     style={{
                       width: '100%',
                       height: `${Math.max((w.pct / 100) * 90, 4)}px`,
                       borderRadius: 5,
-                      background: w.pct >= 80 ? 'var(--green)' : w.pct >= 50 ? 'var(--orange)' : 'var(--red)',
+                      background:
+                        w.pct >= 80 ? 'var(--green)' : w.pct >= 50 ? 'var(--orange)' : 'var(--red)',
                     }}
                   />
-                  <span style={{ fontSize: 8.5, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{w.label}</span>
+                  <span style={{ fontSize: 8.5, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+                    {w.label}
+                  </span>
                 </div>
               ))}
             </div>
@@ -653,7 +846,8 @@ export function ProgressTab({ state, updateState }: Props) {
                   <div key={h.id} className="habit-item row between small">
                     <span style={{ fontWeight: 500 }}>{h.title}</span>
                     <span>
-                      <strong>🔥 {st.current}</strong> <span className="muted">(best {st.longest})</span>
+                      <strong>🔥 {st.current}</strong>{' '}
+                      <span className="muted">(best {st.longest})</span>
                     </span>
                   </div>
                 );
@@ -672,11 +866,22 @@ export function ProgressTab({ state, updateState }: Props) {
             <div className="grid-2">
               <div className="col">
                 <label className="small muted">Height (cm)</label>
-                <input className="input" type="number" value={calcHeight} onChange={(e) => setCalcHeight(e.target.value)} />
+                <input
+                  className="input"
+                  type="number"
+                  value={calcHeight}
+                  onChange={(e) => setCalcHeight(e.target.value)}
+                />
               </div>
               <div className="col">
                 <label className="small muted">Weight (kg)</label>
-                <input className="input" type="number" step="0.1" value={calcWeight} onChange={(e) => setCalcWeight(e.target.value)} />
+                <input
+                  className="input"
+                  type="number"
+                  step="0.1"
+                  value={calcWeight}
+                  onChange={(e) => setCalcWeight(e.target.value)}
+                />
               </div>
             </div>
             {bmi !== null && (
@@ -688,23 +893,30 @@ export function ProgressTab({ state, updateState }: Props) {
                 </div>
                 <div className="tile">
                   <span className="tile-label">Healthy Range</span>
-                  <span className="tile-value">{Math.round(healthyLow)}–{Math.round(healthyHigh)} kg</span>
+                  <span className="tile-value">
+                    {Math.round(healthyLow)}–{Math.round(healthyHigh)} kg
+                  </span>
                   <span className="tile-sub">BMI 18.5–24.9</span>
                 </div>
                 <div className="tile">
                   <span className="tile-label">RMR / TDEE</span>
-                  <span className="tile-value">{Math.round(rmr)} / {Math.round(tdee)}</span>
+                  <span className="tile-value">
+                    {Math.round(rmr)} / {Math.round(tdee)}
+                  </span>
                   <span className="tile-sub">kcal/day</span>
                 </div>
                 <div className="tile">
                   <span className="tile-label">Calorie Target</span>
-                  <span className="tile-value">{Math.round(calLow)}–{Math.round(calHigh)}</span>
+                  <span className="tile-value">
+                    {Math.round(calLow)}–{Math.round(calHigh)}
+                  </span>
                   <span className="tile-sub">Never &lt; RMR or 1,200</span>
                 </div>
               </div>
             )}
             <div className="small muted">
-              Protein floor ({state.profile.proteinMinGPerKg}–{state.profile.proteinMaxGPerKg} g/kg):{' '}
+              Protein floor ({state.profile.proteinMinGPerKg}–{state.profile.proteinMaxGPerKg}{' '}
+              g/kg):{' '}
               <strong>
                 {Math.round(state.profile.targetWeightKg * state.profile.proteinMinGPerKg)}–
                 {Math.round(state.profile.targetWeightKg * state.profile.proteinMaxGPerKg)} g/day
@@ -718,18 +930,57 @@ export function ProgressTab({ state, updateState }: Props) {
               <h2 style={{ margin: 0 }}>Body Measurements</h2>
               <div className="segmented" style={{ width: 92 }}>
                 {(['cm', 'in'] as const).map((u) => (
-                  <button key={u} className={measUnit === u ? 'active' : ''} onClick={() => setMeasUnit(u)}>
+                  <button
+                    key={u}
+                    className={measUnit === u ? 'active' : ''}
+                    onClick={() => setMeasUnit(u)}
+                  >
                     {u}
                   </button>
                 ))}
               </div>
             </div>
             <div className="grid-2">
-              <input className="input" type="number" step="0.1" placeholder={`Waist at navel (${measUnit})`} value={waist} onChange={(e) => setWaist(e.target.value)} />
-              <input className="input" type="number" step="0.1" placeholder={`Neck (${measUnit})`} value={neck} onChange={(e) => setNeck(e.target.value)} />
-              <input className="input" type="number" step="0.1" placeholder={`Hips (${measUnit})`} value={hips} onChange={(e) => setHips(e.target.value)} />
-              <input className="input" type="number" step="0.1" placeholder={`Chest (${measUnit})`} value={chest} onChange={(e) => setChest(e.target.value)} />
-              <input className="input" type="number" step="0.1" placeholder={`Thigh (${measUnit})`} value={thigh} onChange={(e) => setThigh(e.target.value)} />
+              <input
+                className="input"
+                type="number"
+                step="0.1"
+                placeholder={`Waist at navel (${measUnit})`}
+                value={waist}
+                onChange={(e) => setWaist(e.target.value)}
+              />
+              <input
+                className="input"
+                type="number"
+                step="0.1"
+                placeholder={`Neck (${measUnit})`}
+                value={neck}
+                onChange={(e) => setNeck(e.target.value)}
+              />
+              <input
+                className="input"
+                type="number"
+                step="0.1"
+                placeholder={`Hips (${measUnit})`}
+                value={hips}
+                onChange={(e) => setHips(e.target.value)}
+              />
+              <input
+                className="input"
+                type="number"
+                step="0.1"
+                placeholder={`Chest (${measUnit})`}
+                value={chest}
+                onChange={(e) => setChest(e.target.value)}
+              />
+              <input
+                className="input"
+                type="number"
+                step="0.1"
+                placeholder={`Thigh (${measUnit})`}
+                value={thigh}
+                onChange={(e) => setThigh(e.target.value)}
+              />
             </div>
             {(whtr !== null || bodyFat !== null) && (
               <div className="grid-2">
@@ -737,14 +988,18 @@ export function ProgressTab({ state, updateState }: Props) {
                   <div className="tile">
                     <span className="tile-label">Waist-to-Height</span>
                     <span className="tile-value">{whtr.toFixed(2)}</span>
-                    <span className="tile-sub">{whtr < 0.5 ? 'Healthy (< 0.50)' : 'Aim < 0.50'}</span>
+                    <span className="tile-sub">
+                      {whtr < 0.5 ? 'Healthy (< 0.50)' : 'Aim < 0.50'}
+                    </span>
                   </div>
                 )}
                 {bodyFat !== null && (
                   <div className="tile">
                     <span className="tile-label">Body Fat (U.S. Navy)</span>
                     <span className="tile-value">{bodyFat.toFixed(1)}%</span>
-                    <span className="tile-sub">Lean ≈ {(wNum * (1 - bodyFat / 100)).toFixed(1)} kg</span>
+                    <span className="tile-sub">
+                      Lean ≈ {(wNum * (1 - bodyFat / 100)).toFixed(1)} kg
+                    </span>
                   </div>
                 )}
               </div>
@@ -752,118 +1007,181 @@ export function ProgressTab({ state, updateState }: Props) {
             <button className="btn btn-primary" onClick={saveMeasurement} disabled={waistNum <= 0}>
               Save Measurements
             </button>
-            {measMsg && <div className="small" style={{ color: 'var(--green)' }}>{measMsg}</div>}
+            {measMsg && (
+              <div className="small" style={{ color: 'var(--green)' }}>
+                {measMsg}
+              </div>
+            )}
 
-            {state.measurements.length > 0 && (() => {
-              const metricMeta: Record<typeof measMetric, { label: string; unit: string }> = {
-                waistCm: { label: 'Waist', unit: 'cm' },
-                bodyFat: { label: 'Body Fat', unit: '%' },
-                chestCm: { label: 'Chest', unit: 'cm' },
-                hipsCm: { label: 'Hips', unit: 'cm' },
-                thighCm: { label: 'Thigh', unit: 'cm' },
-                neckCm: { label: 'Neck', unit: 'cm' },
-              };
-              const ordered = [...state.measurements].sort((a, b) => a.date.localeCompare(b.date));
-              const pts = ordered
-                .map((m) => {
-                  const val =
-                    measMetric === 'bodyFat'
-                      ? calcNavyBodyFat(state.profile.sex, state.profile.heightCm, m.neckCm, m.waistCm, m.hipsCm) ?? 0
-                      : m[measMetric];
-                  return {
-                    id: m.id,
-                    label: new Date(m.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-                    val,
-                  };
-                })
-                .filter((p) => p.val > 0);
+            {state.measurements.length > 0 &&
+              (() => {
+                const metricMeta: Record<typeof measMetric, { label: string; unit: string }> = {
+                  waistCm: { label: 'Waist', unit: 'cm' },
+                  bodyFat: { label: 'Body Fat', unit: '%' },
+                  chestCm: { label: 'Chest', unit: 'cm' },
+                  hipsCm: { label: 'Hips', unit: 'cm' },
+                  thighCm: { label: 'Thigh', unit: 'cm' },
+                  neckCm: { label: 'Neck', unit: 'cm' },
+                };
+                const ordered = [...state.measurements].sort((a, b) =>
+                  a.date.localeCompare(b.date)
+                );
+                const pts = ordered
+                  .map((m) => {
+                    const val =
+                      measMetric === 'bodyFat'
+                        ? (calcNavyBodyFat(
+                            state.profile.sex,
+                            state.profile.heightCm,
+                            m.neckCm,
+                            m.waistCm,
+                            m.hipsCm
+                          ) ?? 0)
+                        : m[measMetric];
+                    return {
+                      id: m.id,
+                      label: new Date(m.date).toLocaleDateString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                      }),
+                      val,
+                    };
+                  })
+                  .filter((p) => p.val > 0);
 
-              const W = 340;
-              const H = 165;
-              const padL = 42;
-              const padR = 18;
-              const padT = 20;
-              const padB = 30;
-              const plotW = W - padL - padR;
-              const plotH = H - padT - padB;
-              const vals = pts.map((p) => p.val);
-              const minY = vals.length ? Math.min(...vals) - 1.5 : 0;
-              const maxY = vals.length ? Math.max(...vals) + 1.5 : 100;
-              const midY = (minY + maxY) / 2;
-              const spanY = Math.max(maxY - minY, 1);
-              const xFor = (i: number) => (pts.length <= 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW);
-              const yFor = (v: number) => padT + plotH - ((v - minY) / spanY) * plotH;
-              const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(p.val).toFixed(1)}`).join(' ');
+                const W = 340;
+                const H = 165;
+                const padL = 42;
+                const padR = 18;
+                const padT = 20;
+                const padB = 30;
+                const plotW = W - padL - padR;
+                const plotH = H - padT - padB;
+                const vals = pts.map((p) => p.val);
+                const minY = vals.length ? Math.min(...vals) - 1.5 : 0;
+                const maxY = vals.length ? Math.max(...vals) + 1.5 : 100;
+                const midY = (minY + maxY) / 2;
+                const spanY = Math.max(maxY - minY, 1);
+                const xFor = (i: number) =>
+                  pts.length <= 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW;
+                const yFor = (v: number) => padT + plotH - ((v - minY) / spanY) * plotH;
+                const linePath = pts
+                  .map(
+                    (p, i) =>
+                      `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFor(p.val).toFixed(1)}`
+                  )
+                  .join(' ');
 
-              return (
-                <div className="col" style={{ gap: 8, marginTop: 6 }}>
-                  <div className="divider" />
-                  <div className="row between">
-                    <strong style={{ fontSize: 14 }}>Measurement Trend</strong>
-                    <span className="small muted">
-                      {metricMeta[measMetric].label} ({metricMeta[measMetric].unit})
-                    </span>
-                  </div>
-                  <div className="h-scroll">
-                    {(Object.keys(metricMeta) as (keyof typeof metricMeta)[]).map((k) => (
-                      <button
-                        key={k}
-                        className={`chip ${measMetric === k ? 'active' : ''}`}
-                        onClick={() => setMeasMetric(k)}
-                      >
-                        {metricMeta[k].label}
-                      </button>
-                    ))}
-                  </div>
-                  {pts.length === 0 ? (
-                    <div className="small muted">No {metricMeta[measMetric].label.toLowerCase()} readings logged yet.</div>
-                  ) : (
-                    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 175 }}>
-                      {[maxY, midY, minY].map((v, idx) => {
-                        const y = yFor(v);
-                        return (
-                          <g key={idx}>
-                            <line x1={padL} x2={W - padR} y1={y} y2={y} stroke="var(--border)" strokeWidth="1" />
-                            <text x={padL - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="var(--muted)">
-                              {v.toFixed(1)}
-                            </text>
-                          </g>
-                        );
-                      })}
-                      {pts.length > 1 && (
-                        <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth="2.8" strokeLinecap="round" />
-                      )}
-                      {pts.map((p, i) => {
-                        const cx = xFor(i);
-                        const cy = yFor(p.val);
-                        return (
-                          <g key={p.id}>
-                            <circle cx={cx} cy={cy} r="4" fill="var(--accent)" />
-                            <text x={cx} y={cy - 8} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--text)">
-                              {p.val.toFixed(1)}
-                            </text>
-                            {(pts.length <= 6 || i === 0 || i === pts.length - 1) && (
-                              <text x={cx} y={H - 10} textAnchor="middle" fontSize="9" fill="var(--muted)" fontWeight="600">
-                                {p.label}
+                return (
+                  <div className="col" style={{ gap: 8, marginTop: 6 }}>
+                    <div className="divider" />
+                    <div className="row between">
+                      <strong style={{ fontSize: 14 }}>Measurement Trend</strong>
+                      <span className="small muted">
+                        {metricMeta[measMetric].label} ({metricMeta[measMetric].unit})
+                      </span>
+                    </div>
+                    <div className="h-scroll">
+                      {(Object.keys(metricMeta) as (keyof typeof metricMeta)[]).map((k) => (
+                        <button
+                          key={k}
+                          className={`chip ${measMetric === k ? 'active' : ''}`}
+                          onClick={() => setMeasMetric(k)}
+                        >
+                          {metricMeta[k].label}
+                        </button>
+                      ))}
+                    </div>
+                    {pts.length === 0 ? (
+                      <div className="small muted">
+                        No {metricMeta[measMetric].label.toLowerCase()} readings logged yet.
+                      </div>
+                    ) : (
+                      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 175 }}>
+                        {[maxY, midY, minY].map((v, idx) => {
+                          const y = yFor(v);
+                          return (
+                            <g key={idx}>
+                              <line
+                                x1={padL}
+                                x2={W - padR}
+                                y1={y}
+                                y2={y}
+                                stroke="var(--border)"
+                                strokeWidth="1"
+                              />
+                              <text
+                                x={padL - 6}
+                                y={y + 3}
+                                textAnchor="end"
+                                fontSize="9.5"
+                                fill="var(--muted)"
+                              >
+                                {v.toFixed(1)}
                               </text>
-                            )}
-                          </g>
-                        );
-                      })}
-                    </svg>
-                  )}
-                </div>
-              );
-            })()}
+                            </g>
+                          );
+                        })}
+                        {pts.length > 1 && (
+                          <path
+                            d={linePath}
+                            fill="none"
+                            stroke="var(--accent)"
+                            strokeWidth="2.8"
+                            strokeLinecap="round"
+                          />
+                        )}
+                        {pts.map((p, i) => {
+                          const cx = xFor(i);
+                          const cy = yFor(p.val);
+                          return (
+                            <g key={p.id}>
+                              <circle cx={cx} cy={cy} r="4" fill="var(--accent)" />
+                              <text
+                                x={cx}
+                                y={cy - 8}
+                                textAnchor="middle"
+                                fontSize="9.5"
+                                fontWeight="700"
+                                fill="var(--text)"
+                              >
+                                {p.val.toFixed(1)}
+                              </text>
+                              {(pts.length <= 6 || i === 0 || i === pts.length - 1) && (
+                                <text
+                                  x={cx}
+                                  y={H - 10}
+                                  textAnchor="middle"
+                                  fontSize="9"
+                                  fill="var(--muted)"
+                                  fontWeight="600"
+                                >
+                                  {p.label}
+                                </text>
+                              )}
+                            </g>
+                          );
+                        })}
+                      </svg>
+                    )}
+                  </div>
+                );
+              })()}
 
             {state.measurements.slice(0, 8).map((m) => (
               <div key={m.id} className="habit-item row between small">
                 <div>
-                  <strong>{new Date(m.date).toLocaleDateString()}</strong> · Waist {m.waistCm} · Neck {m.neckCm} · Hips {m.hipsCm} cm
+                  <strong>{new Date(m.date).toLocaleDateString()}</strong> · Waist {m.waistCm} ·
+                  Neck {m.neckCm} · Hips {m.hipsCm} cm
                 </div>
                 <button
                   className="btn-ghost"
-                  onClick={() => updateState((p) => ({ ...p, measurements: p.measurements.filter((x) => x.id !== m.id) }))}
+                  onClick={() =>
+                    updateState((p) => ({
+                      ...p,
+                      measurements: p.measurements.filter((x) => x.id !== m.id),
+                    }))
+                  }
                 >
                   <Trash2 size={14} color="var(--muted)" />
                 </button>
@@ -880,13 +1198,19 @@ export function ProgressTab({ state, updateState }: Props) {
             const steps =
               period === 'AM'
                 ? [
-                    { name: SKINCARE_AM[0], wait: 'No wait (0–30 sec) · apply moisturizer while lightly damp' },
+                    {
+                      name: SKINCARE_AM[0],
+                      wait: 'No wait (0–30 sec) · apply moisturizer while lightly damp',
+                    },
                     { name: SKINCARE_AM[1], wait: 'Wait 1–2 min to absorb before SPF' },
                     { name: SKINCARE_AM[2], wait: 'Apply ~15 min before going outdoors' },
                     { name: SKINCARE_AM_OPTIONAL, wait: 'Wait 30–60 sec until dry to the touch' },
                   ]
                 : [
-                    { name: SKINCARE_PM[0], wait: 'Niacinamide: right away · Retinol: wait 1–2 min till dry' },
+                    {
+                      name: SKINCARE_PM[0],
+                      wait: 'Niacinamide: right away · Retinol: wait 1–2 min till dry',
+                    },
                     { name: SKINCARE_PM[1], wait: 'Wait 1–2 min to settle before moisturizer' },
                     { name: SKINCARE_PM[2], wait: 'Wait 1–2 min to absorb before bed' },
                   ];
@@ -896,12 +1220,19 @@ export function ProgressTab({ state, updateState }: Props) {
               <div key={period} className="card col" style={{ gap: 8 }}>
                 <div className="row between">
                   <div className="row">
-                    <Sparkles size={16} color={period === 'AM' ? 'var(--orange)' : 'var(--purple)'} />
+                    <Sparkles
+                      size={16}
+                      color={period === 'AM' ? 'var(--orange)' : 'var(--purple)'}
+                    />
                     <h2 style={{ margin: 0 }}>
                       {period === 'AM' ? 'Morning (08:15–08:25)' : 'Evening (20:30–20:40)'}
                     </h2>
                   </div>
-                  {complete && <span className="small" style={{ color: 'var(--green)', fontWeight: 700 }}>Complete ✓</span>}
+                  {complete && (
+                    <span className="small" style={{ color: 'var(--green)', fontWeight: 700 }}>
+                      Complete ✓
+                    </span>
+                  )}
                 </div>
                 {steps.map((s, idx) => {
                   const checked = doneSet.has(s.name);
@@ -942,12 +1273,16 @@ export function ProgressTab({ state, updateState }: Props) {
                   <div className="grid-2">
                     <div className="tile">
                       <span className="tile-label">AM Streak</span>
-                      <span className="tile-value" style={{ color: 'var(--orange)' }}>{am.current} d</span>
+                      <span className="tile-value" style={{ color: 'var(--orange)' }}>
+                        {am.current} d
+                      </span>
                       <span className="tile-sub">best {am.longest} d</span>
                     </div>
                     <div className="tile">
                       <span className="tile-label">PM Streak</span>
-                      <span className="tile-value" style={{ color: 'var(--purple)' }}>{pm.current} d</span>
+                      <span className="tile-value" style={{ color: 'var(--purple)' }}>
+                        {pm.current} d
+                      </span>
                       <span className="tile-sub">best {pm.longest} d</span>
                     </div>
                   </div>
@@ -955,10 +1290,14 @@ export function ProgressTab({ state, updateState }: Props) {
                     const req = period === 'AM' ? SKINCARE_AM : SKINCARE_PM;
                     return (
                       <div key={period} className="row" style={{ gap: 4 }}>
-                        <span className="small" style={{ width: 24, fontWeight: 700 }}>{period}</span>
+                        <span className="small" style={{ width: 24, fontWeight: 700 }}>
+                          {period}
+                        </span>
                         {d14.map((d) => {
                           const k = dateKeyFor(d, tz);
-                          const set = new Set(state.skincare[`${k}|${period}`]?.completedSteps ?? []);
+                          const set = new Set(
+                            state.skincare[`${k}|${period}`]?.completedSteps ?? []
+                          );
                           const ok = req.every((r) => set.has(r));
                           return (
                             <div
@@ -986,8 +1325,8 @@ export function ProgressTab({ state, updateState }: Props) {
               <h2 style={{ margin: 0 }}>Medical Check-In Reminder</h2>
             </div>
             <div className="small muted">
-              Track baseline labs (CBC, ferritin/iron, vitamin D, B12, thyroid, lipid panel), blood pressure, and HbA1c every{' '}
-              {state.profile.medicalCheckInIntervalDays} days.
+              Track baseline labs (CBC, ferritin/iron, vitamin D, B12, thyroid, lipid panel), blood
+              pressure, and HbA1c every {state.profile.medicalCheckInIntervalDays} days.
             </div>
             <div className="small">
               Last check-in: <strong>{state.profile.lastMedicalCheckIn ?? 'Not logged yet'}</strong>
@@ -1014,7 +1353,9 @@ export function ProgressTab({ state, updateState }: Props) {
             <h2 style={{ margin: 0 }}>WHOOP &amp; Apple Health Import</h2>
           </div>
           <div className="small muted">
-            Import WHOOP CSV exports (<code>physiological_cycles.csv</code>, <code>sleeps.csv</code>) or generic wearable CSV/JSON files (steps, active energy, sleep hours, resting HR, HRV, recovery). Everything is parsed locally in your browser — zero upload.
+            Import WHOOP CSV exports (<code>physiological_cycles.csv</code>, <code>sleeps.csv</code>
+            ) or generic wearable CSV/JSON files (steps, active energy, sleep hours, resting HR,
+            HRV, recovery). Everything is parsed locally in your browser — zero upload.
           </div>
           <input
             ref={fileRef}
@@ -1030,11 +1371,19 @@ export function ProgressTab({ state, updateState }: Props) {
           <button className="btn btn-primary" onClick={() => fileRef.current?.click()}>
             <Upload size={16} /> Import WHOOP / Wearable CSV or JSON
           </button>
-          {wearMsg && <div className="small" style={{ color: 'var(--green)' }}>{wearMsg}</div>}
-          {state.wearables.length === 0 && <div className="muted">No wearable data imported yet.</div>}
+          {wearMsg && (
+            <div className="small" style={{ color: 'var(--green)' }}>
+              {wearMsg}
+            </div>
+          )}
+          {state.wearables.length === 0 && (
+            <div className="muted">No wearable data imported yet.</div>
+          )}
           {state.wearables.slice(0, 30).map((m) => (
             <div key={m.id} className="habit-item col" style={{ gap: 2 }}>
-              <strong className="small">{m.dateKey} · {m.source}</strong>
+              <strong className="small">
+                {m.dateKey} · {m.source}
+              </strong>
               <span className="small muted">
                 {[
                   m.recoveryScore !== undefined ? `Recovery ${Math.round(m.recoveryScore)}%` : null,
@@ -1053,198 +1402,266 @@ export function ProgressTab({ state, updateState }: Props) {
         </div>
       )}
 
-      {section === 'summary' && (() => {
-        const now = new Date();
-        const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + weekOffset * 7, 12, 0, 0);
-        const weekDates = Array.from({ length: 7 }, (_, i) =>
-          new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - 6 + i, 12, 0, 0)
-        );
-        const startDate = weekDates[0];
-        const weekKeys = weekDates.map((d) => dateKeyFor(d, tz));
-        const weekKeySet = new Set(weekKeys);
-        const fmtShort = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-        const weekRangeLabel = `${fmtShort(startDate)} – ${fmtShort(endDate)}`;
+      {section === 'summary' &&
+        (() => {
+          const now = new Date();
+          const endDate = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate() + weekOffset * 7,
+            12,
+            0,
+            0
+          );
+          const weekDates = Array.from(
+            { length: 7 },
+            (_, i) =>
+              new Date(
+                endDate.getFullYear(),
+                endDate.getMonth(),
+                endDate.getDate() - 6 + i,
+                12,
+                0,
+                0
+              )
+          );
+          const startDate = weekDates[0];
+          const weekKeys = weekDates.map((d) => dateKeyFor(d, tz));
+          const weekKeySet = new Set(weekKeys);
+          const fmtShort = (d: Date) =>
+            d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+          const weekRangeLabel = `${fmtShort(startDate)} – ${fmtShort(endDate)}`;
 
-        // Prior 7-day window for weekly change comparison
-        const priorKeys = new Set(
-          Array.from({ length: 7 }, (_, i) =>
-            dateKeyFor(new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() - 7 + i, 12, 0, 0), tz)
-          )
-        );
+          // Prior 7-day window for weekly change comparison
+          const priorKeys = new Set(
+            Array.from({ length: 7 }, (_, i) =>
+              dateKeyFor(
+                new Date(
+                  startDate.getFullYear(),
+                  startDate.getMonth(),
+                  startDate.getDate() - 7 + i,
+                  12,
+                  0,
+                  0
+                ),
+                tz
+              )
+            )
+          );
 
-        const thisWeekWeights = state.weights.filter((w) => weekKeySet.has(dateKeyFor(new Date(w.date), tz)));
-        const priorWeekWeights = state.weights.filter((w) => priorKeys.has(dateKeyFor(new Date(w.date), tz)));
-        const selAvgWeight =
-          thisWeekWeights.length > 0
-            ? thisWeekWeights.reduce((s, w) => s + w.weightKg, 0) / thisWeekWeights.length
-            : weekOffset === 0
-              ? rolling7
+          const thisWeekWeights = state.weights.filter((w) =>
+            weekKeySet.has(dateKeyFor(new Date(w.date), tz))
+          );
+          const priorWeekWeights = state.weights.filter((w) =>
+            priorKeys.has(dateKeyFor(new Date(w.date), tz))
+          );
+          const selAvgWeight =
+            thisWeekWeights.length > 0
+              ? thisWeekWeights.reduce((s, w) => s + w.weightKg, 0) / thisWeekWeights.length
+              : weekOffset === 0
+                ? rolling7
+                : undefined;
+          const priorAvgWeight =
+            priorWeekWeights.length > 0
+              ? priorWeekWeights.reduce((s, w) => s + w.weightKg, 0) / priorWeekWeights.length
               : undefined;
-        const priorAvgWeight =
-          priorWeekWeights.length > 0
-            ? priorWeekWeights.reduce((s, w) => s + w.weightKg, 0) / priorWeekWeights.length
+          const selDelta =
+            selAvgWeight !== undefined && priorAvgWeight !== undefined
+              ? selAvgWeight - priorAvgWeight
+              : weekOffset === 0
+                ? wkDelta
+                : null;
+
+          const selAdherence = Math.round(
+            (weekDates.reduce((s, d) => s + dayCompletion(state, d), 0) / 7) * 100
+          );
+          const selWorkouts = state.workouts.filter((w) =>
+            weekKeySet.has(dateKeyFor(new Date(w.date), tz))
+          );
+          const selStrength = selWorkouts.filter((w) => w.dayType === 'strength').length;
+          const selDrinks = state.drinks.filter((d) =>
+            weekKeySet.has(dateKeyFor(new Date(d.date), tz))
+          );
+          const selAlcDays = new Set(
+            selDrinks.filter((d) => d.isAlcohol).map((d) => dateKeyFor(new Date(d.date), tz))
+          );
+          const selAvgWater = Math.round(
+            selDrinks
+              .filter((d) => d.type === 'water' || d.type === 'electrolytes')
+              .reduce((s, d) => s + d.volumeML * d.count, 0) / 7
+          );
+          const selProteinDays = weekKeys
+            .map((k) => (state.mealLogs?.[k] ?? []).reduce((s, m) => s + m.proteinG, 0))
+            .filter((g) => g > 0);
+          const selAvgProtein = selProteinDays.length
+            ? Math.round(selProteinDays.reduce((a, b) => a + b, 0) / selProteinDays.length)
             : undefined;
-        const selDelta =
-          selAvgWeight !== undefined && priorAvgWeight !== undefined
-            ? selAvgWeight - priorAvgWeight
-            : weekOffset === 0
-              ? wkDelta
-              : null;
 
-        const selAdherence = Math.round(
-          (weekDates.reduce((s, d) => s + dayCompletion(state, d), 0) / 7) * 100
-        );
-        const selWorkouts = state.workouts.filter((w) => weekKeySet.has(dateKeyFor(new Date(w.date), tz)));
-        const selStrength = selWorkouts.filter((w) => w.dayType === 'strength').length;
-        const selDrinks = state.drinks.filter((d) => weekKeySet.has(dateKeyFor(new Date(d.date), tz)));
-        const selAlcDays = new Set(selDrinks.filter((d) => d.isAlcohol).map((d) => dateKeyFor(new Date(d.date), tz)));
-        const selAvgWater = Math.round(
-          selDrinks
-            .filter((d) => d.type === 'water' || d.type === 'electrolytes')
-            .reduce((s, d) => s + d.volumeML * d.count, 0) / 7
-        );
-        const selProteinDays = weekKeys
-          .map((k) => (state.mealLogs?.[k] ?? []).reduce((s, m) => s + m.proteinG, 0))
-          .filter((g) => g > 0);
-        const selAvgProtein = selProteinDays.length
-          ? Math.round(selProteinDays.reduce((a, b) => a + b, 0) / selProteinDays.length)
-          : undefined;
-
-        return (
-          <div className="col" style={{ gap: 12 }}>
-            {/* Week Browser */}
-            <div className="card row between" style={{ padding: '8px 12px' }}>
-              <button
-                className="btn btn-sm"
-                style={{ padding: '5px 8px' }}
-                disabled={weekOffset <= -26}
-                onClick={() => setWeekOffset((w) => Math.max(-26, w - 1))}
-                aria-label="Previous week"
-              >
-                <ChevronLeft size={15} />
-              </button>
-              <div className="col" style={{ alignItems: 'center', gap: 1 }}>
-                <strong style={{ fontSize: 13.5 }}>{weekRangeLabel}</strong>
-                <span className="small muted">
-                  {weekOffset === 0 ? 'Current 7 Days' : `${Math.abs(weekOffset)} week${Math.abs(weekOffset) === 1 ? '' : 's'} ago`}
-                </span>
-              </div>
-              <button
-                className="btn btn-sm"
-                style={{ padding: '5px 8px' }}
-                disabled={weekOffset >= 0}
-                onClick={() => setWeekOffset((w) => Math.min(0, w + 1))}
-                aria-label="Next week"
-              >
-                <ChevronRight size={15} />
-              </button>
-            </div>
-
-            <div className="summary-gradient col" style={{ gap: 12 }}>
-              <div className="row between">
-                <div className="row" style={{ gap: 6 }}>
-                  <img src="./icon-192.png" alt="HealthTrack" width={20} height={20} style={{ borderRadius: 5 }} />
-                  <strong style={{ color: 'var(--accent)' }}>HealthTrack</strong>
-                </div>
-                <span className="small muted">{weekRangeLabel}</span>
-              </div>
-              <div style={{ fontSize: 22, fontWeight: 800 }}>Weekly Progress</div>
-              <div className="grid-2">
-                <div className="tile">
-                  <span className="tile-label">7-Day Avg Weight</span>
-                  <span className="tile-value">{selAvgWeight !== undefined ? formatWeight(selAvgWeight, state.weightUnit) : '—'}</span>
-                </div>
-                <div className="tile">
-                  <span className="tile-label">Weekly Change</span>
-                  <span className="tile-value">
-                    {selDelta !== null
-                      ? `${selDelta >= 0 ? '+' : ''}${toDisplayWeight(selDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}`
-                      : '—'}
+          return (
+            <div className="col" style={{ gap: 12 }}>
+              {/* Week Browser */}
+              <div className="card row between" style={{ padding: '8px 12px' }}>
+                <button
+                  className="btn btn-sm"
+                  style={{ padding: '5px 8px' }}
+                  disabled={weekOffset <= -26}
+                  onClick={() => setWeekOffset((w) => Math.max(-26, w - 1))}
+                  aria-label="Previous week"
+                >
+                  <ChevronLeft size={15} />
+                </button>
+                <div className="col" style={{ alignItems: 'center', gap: 1 }}>
+                  <strong style={{ fontSize: 13.5 }}>{weekRangeLabel}</strong>
+                  <span className="small muted">
+                    {weekOffset === 0
+                      ? 'Current 7 Days'
+                      : `${Math.abs(weekOffset)} week${Math.abs(weekOffset) === 1 ? '' : 's'} ago`}
                   </span>
                 </div>
-                <div className="tile">
-                  <span className="tile-label">Total Lost</span>
-                  <span className="tile-value">{formatWeight(lostKg, state.weightUnit)}</span>
-                </div>
-                <div className="tile">
-                  <span className="tile-label">Adherence</span>
-                  <span className="tile-value">{selAdherence}%</span>
-                </div>
-                <div className="tile">
-                  <span className="tile-label">Workouts</span>
-                  <span className="tile-value">{selWorkouts.length} ({selStrength} str)</span>
-                </div>
-                <div className="tile">
-                  <span className="tile-label">Alcohol-Free</span>
-                  <span className="tile-value">{7 - selAlcDays.size}/7 days</span>
-                </div>
-                <div className="tile">
-                  <span className="tile-label">Avg Water</span>
-                  <span className="tile-value">{selAvgWater} mL</span>
-                </div>
-                <div className="tile">
-                  <span className="tile-label">Avg Protein</span>
-                  <span className="tile-value">{selAvgProtein !== undefined ? `${selAvgProtein} g` : '—'}</span>
-                </div>
-              </div>
-            </div>
-
-            <button className="btn btn-primary" onClick={shareSummary}>
-              <Share2 size={16} /> Share / Copy Weekly Summary
-            </button>
-            {shareMsg && <div className="small" style={{ color: 'var(--green)', textAlign: 'center' }}>{shareMsg}</div>}
-
-            {/* Auto-Saved Weekly Log Archive */}
-            <div className="card col" style={{ gap: 8 }}>
-              <div className="row between">
-                <h2 style={{ margin: 0 }}>Weekly Log</h2>
-                <span className="pill" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}>
-                  Auto-Saved · {(state.weeklySnapshots ?? []).length}w
-                </span>
-              </div>
-              <div className="small muted">
-                Every Mon–Sun week is automatically saved on your iPhone as you log — no manual saving needed.
-              </div>
-              {(state.weeklySnapshots ?? []).map((snap, idx) => (
-                <div
-                  key={snap.id}
-                  className="col"
-                  style={{
-                    gap: 4,
-                    padding: '10px 12px',
-                    borderRadius: 12,
-                    background: idx === 0 ? 'var(--accent-soft)' : 'var(--surface-2)',
-                    border: idx === 0 ? '1px solid var(--accent)' : '1px solid var(--border)',
-                  }}
+                <button
+                  className="btn btn-sm"
+                  style={{ padding: '5px 8px' }}
+                  disabled={weekOffset >= 0}
+                  onClick={() => setWeekOffset((w) => Math.min(0, w + 1))}
+                  aria-label="Next week"
                 >
-                  <div className="row between">
-                    <strong style={{ fontSize: 13.5 }}>{snap.weekLabel}</strong>
-                    {idx === 0 && (
-                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>This Week</span>
-                    )}
+                  <ChevronRight size={15} />
+                </button>
+              </div>
+
+              <div className="summary-gradient col" style={{ gap: 12 }}>
+                <div className="row between">
+                  <div className="row" style={{ gap: 6 }}>
+                    <img
+                      src="./icon-192.png"
+                      alt="HealthTrack"
+                      width={20}
+                      height={20}
+                      style={{ borderRadius: 5 }}
+                    />
+                    <strong style={{ color: 'var(--accent)' }}>HealthTrack</strong>
                   </div>
-                  <div className="small muted" style={{ lineHeight: 1.45 }}>
-                    Avg:{' '}
-                    <strong style={{ color: 'var(--text)' }}>
-                      {snap.avgWeightKg !== undefined ? formatWeight(snap.avgWeightKg, state.weightUnit) : '—'}
-                    </strong>
-                    {snap.weeklyDeltaKg !== undefined && (
-                      <>
-                        {' '}
-                        ({snap.weeklyDeltaKg >= 0 ? '+' : ''}
-                        {toDisplayWeight(snap.weeklyDeltaKg, state.weightUnit).toFixed(2)} {state.weightUnit})
-                      </>
-                    )}{' '}
-                    · Adherence <strong style={{ color: 'var(--accent)' }}>{snap.adherencePct}%</strong> ·{' '}
-                    {snap.workouts} workouts · {snap.alcoholFreeDays}d AF · {snap.avgWaterML} mL/d
-                    {snap.avgProteinG !== undefined ? ` · ${snap.avgProteinG}g P` : ''}
+                  <span className="small muted">{weekRangeLabel}</span>
+                </div>
+                <div style={{ fontSize: 22, fontWeight: 800 }}>Weekly Progress</div>
+                <div className="grid-2">
+                  <div className="tile">
+                    <span className="tile-label">7-Day Avg Weight</span>
+                    <span className="tile-value">
+                      {selAvgWeight !== undefined
+                        ? formatWeight(selAvgWeight, state.weightUnit)
+                        : '—'}
+                    </span>
+                  </div>
+                  <div className="tile">
+                    <span className="tile-label">Weekly Change</span>
+                    <span className="tile-value">
+                      {selDelta !== null
+                        ? `${selDelta >= 0 ? '+' : ''}${toDisplayWeight(selDelta, state.weightUnit).toFixed(2)} ${state.weightUnit}`
+                        : '—'}
+                    </span>
+                  </div>
+                  <div className="tile">
+                    <span className="tile-label">Total Lost</span>
+                    <span className="tile-value">{formatWeight(lostKg, state.weightUnit)}</span>
+                  </div>
+                  <div className="tile">
+                    <span className="tile-label">Adherence</span>
+                    <span className="tile-value">{selAdherence}%</span>
+                  </div>
+                  <div className="tile">
+                    <span className="tile-label">Workouts</span>
+                    <span className="tile-value">
+                      {selWorkouts.length} ({selStrength} str)
+                    </span>
+                  </div>
+                  <div className="tile">
+                    <span className="tile-label">Alcohol-Free</span>
+                    <span className="tile-value">{7 - selAlcDays.size}/7 days</span>
+                  </div>
+                  <div className="tile">
+                    <span className="tile-label">Avg Water</span>
+                    <span className="tile-value">{selAvgWater} mL</span>
+                  </div>
+                  <div className="tile">
+                    <span className="tile-label">Avg Protein</span>
+                    <span className="tile-value">
+                      {selAvgProtein !== undefined ? `${selAvgProtein} g` : '—'}
+                    </span>
                   </div>
                 </div>
-              ))}
+              </div>
+
+              <button className="btn btn-primary" onClick={shareSummary}>
+                <Share2 size={16} /> Share / Copy Weekly Summary
+              </button>
+              {shareMsg && (
+                <div className="small" style={{ color: 'var(--green)', textAlign: 'center' }}>
+                  {shareMsg}
+                </div>
+              )}
+
+              {/* Auto-Saved Weekly Log Archive */}
+              <div className="card col" style={{ gap: 8 }}>
+                <div className="row between">
+                  <h2 style={{ margin: 0 }}>Weekly Log</h2>
+                  <span
+                    className="pill"
+                    style={{ background: 'var(--green-soft)', color: 'var(--green)' }}
+                  >
+                    Auto-Saved · {(state.weeklySnapshots ?? []).length}w
+                  </span>
+                </div>
+                <div className="small muted">
+                  Every Mon–Sun week is automatically saved on your iPhone as you log — no manual
+                  saving needed.
+                </div>
+                {(state.weeklySnapshots ?? []).map((snap, idx) => (
+                  <div
+                    key={snap.id}
+                    className="col"
+                    style={{
+                      gap: 4,
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      background: idx === 0 ? 'var(--accent-soft)' : 'var(--surface-2)',
+                      border: idx === 0 ? '1px solid var(--accent)' : '1px solid var(--border)',
+                    }}
+                  >
+                    <div className="row between">
+                      <strong style={{ fontSize: 13.5 }}>{snap.weekLabel}</strong>
+                      {idx === 0 && (
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>
+                          This Week
+                        </span>
+                      )}
+                    </div>
+                    <div className="small muted" style={{ lineHeight: 1.45 }}>
+                      Avg:{' '}
+                      <strong style={{ color: 'var(--text)' }}>
+                        {snap.avgWeightKg !== undefined
+                          ? formatWeight(snap.avgWeightKg, state.weightUnit)
+                          : '—'}
+                      </strong>
+                      {snap.weeklyDeltaKg !== undefined && (
+                        <>
+                          {' '}
+                          ({snap.weeklyDeltaKg >= 0 ? '+' : ''}
+                          {toDisplayWeight(snap.weeklyDeltaKg, state.weightUnit).toFixed(2)}{' '}
+                          {state.weightUnit})
+                        </>
+                      )}{' '}
+                      · Adherence{' '}
+                      <strong style={{ color: 'var(--accent)' }}>{snap.adherencePct}%</strong> ·{' '}
+                      {snap.workouts} workouts · {snap.alcoholFreeDays}d AF · {snap.avgWaterML} mL/d
+                      {snap.avgProteinG !== undefined ? ` · ${snap.avgProteinG}g P` : ''}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
     </div>
   );
 }
