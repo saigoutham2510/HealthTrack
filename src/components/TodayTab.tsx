@@ -104,6 +104,7 @@ export function TodayTab({ state, updateState }: Props) {
   const [paceChoice, setPaceChoice] = useState<'mid' | 'fast' | 'slow' | 'none'>('mid');
   const [weightRange, setWeightRange] = useState<7 | 30 | 90 | 0>(0);
   const [hoveredWeightIdx, setHoveredWeightIdx] = useState<number | null>(null);
+  const [weightTooltip, setWeightTooltip] = useState<{ x: number; y: number; html: React.ReactNode } | null>(null);
   const [customMealTitle, setCustomMealTitle] = useState('');
   const [customMealProtein, setCustomMealProtein] = useState('');
   const [customMealKcal, setCustomMealKcal] = useState('');
@@ -1454,11 +1455,38 @@ export function TodayTab({ state, updateState }: Props) {
                         const cx = xForTs(new Date(p.date).getTime());
                         const cy = yFor(p.weightKg);
                         const isHovered = hoveredWeightIdx === i;
-                        // Pace weight at this point's date for the selected pace
                         const ts = new Date(p.date).getTime();
                         const paceW = paceChoice !== 'none' && paceStartKg > targetKg ? paceLineAt(ts, paceChoice === 'fast' ? maxPace : paceChoice === 'slow' ? minPace : midPace) : null;
+                        const onMove = (e: React.MouseEvent) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setHoveredWeightIdx(i);
+                          setWeightTooltip({
+                            x: rect.left + 8,
+                            y: rect.top - 42,
+                            html: (
+                              <div key={p.id}>
+                                <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 2 }}>{fmtTick(ts)}</div>
+                                <div style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
+                                  <span style={{ color: 'var(--accent)', fontWeight: 800, fontSize: 13 }}>{toDisplayWeight(p.weightKg, state.weightUnit).toFixed(1)} {state.weightUnit}</span>
+                                  <span style={{ color: 'var(--muted)', fontSize: 10 }}>Actual</span>
+                                  {paceW !== null && (
+                                    <>
+                                      <span style={{ color: 'var(--green)', fontWeight: 800, fontSize: 13 }}>{toDisplayWeight(paceW, state.weightUnit).toFixed(1)} {state.weightUnit}</span>
+                                      <span style={{ color: 'var(--muted)', fontSize: 10 }}>Pace</span>
+                                    </>
+                                  )}
+                                </div>
+                                {paceW !== null && (
+                                  <div style={{ fontSize: 10, color: p.weightKg <= paceW ? 'var(--green)' : 'var(--orange)', marginTop: 2 }}>
+                                    {p.weightKg <= paceW ? 'On or ahead of pace' : 'Behind pace by ' + toDisplayWeight(p.weightKg - paceW, state.weightUnit).toFixed(1) + ' ' + state.weightUnit}
+                                  </div>
+                                )}
+                              </div>
+                            ),
+                          });
+                        };
                         return (
-                          <g key={p.id} onMouseOver={() => setHoveredWeightIdx(i)} onMouseOut={() => setHoveredWeightIdx(null)}>
+                          <g key={p.id} onMouseOut={() => { setHoveredWeightIdx(null); setWeightTooltip(null); }}>
                             <circle
                               cx={cx}
                               cy={cy}
@@ -1467,30 +1495,8 @@ export function TodayTab({ state, updateState }: Props) {
                               stroke="white"
                               strokeWidth={2}
                               cursor="pointer"
+                              onMouseMove={onMove}
                             />
-                            {isHovered && paceW !== null && (
-                              <foreignObject x={cx - 60} y={cy - 45} width="130" height="44">
-                                <div style={{ padding: '4px 8px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 11, color: 'var(--text)', boxShadow: '0 2px 8px rgba(0,0,0,0.15)', whiteSpace: 'nowrap', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                  <div>{fmtTick(ts)}</div>
-                                  <div style={{ display: 'flex', gap: 8 }}>
-                                    <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{toDisplayWeight(p.weightKg, state.weightUnit).toFixed(1)} {state.weightUnit}</span>
-                                    <span style={{ color: 'var(--muted)', fontSize: 10 }}>Actual</span>
-                                    <span style={{ color: 'var(--green)', fontWeight: 700 }}>{toDisplayWeight(paceW, state.weightUnit).toFixed(1)} {state.weightUnit}</span>
-                                    <span style={{ color: 'var(--muted)', fontSize: 10 }}>Pace</span>
-                                  </div>
-                                  <div style={{ fontSize: 10, color: p.weightKg <= paceW ? 'var(--green)' : 'var(--orange)' }}>
-                                    {p.weightKg <= paceW ? 'On or ahead of pace' : 'Behind pace by ' + toDisplayWeight(p.weightKg - paceW, state.weightUnit).toFixed(1) + ' ' + state.weightUnit}
-                                  </div>
-                                </div>
-                              </foreignObject>
-                            )}
-                            {isHovered && paceW === null && (
-                              <foreignObject x={cx - 55} y={cy - 30} width="110" height="26">
-                                <div style={{ padding: '4px 8px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 11, color: 'var(--text)', boxShadow: '0 2px 8px rgba(0,0,0,0.15)', whiteSpace: 'nowrap' }}>
-                                  {fmtTick(ts)} · {toDisplayWeight(p.weightKg, state.weightUnit).toFixed(1)} {state.weightUnit}
-                                </div>
-                              </foreignObject>
-                            )}
                           </g>
                         );
                       })}
@@ -1529,6 +1535,23 @@ export function TodayTab({ state, updateState }: Props) {
                         {toDisplayWeight(minKg, state.weightUnit).toFixed(0)}
                       </text>
                     </svg>
+
+                    {/* HTML tooltip (positioned fixed so it's never clipped by the graph container) */}
+                    {weightTooltip && (
+                      <div
+                        style={{
+                          position: 'fixed',
+                          left: weightTooltip.x,
+                          top: weightTooltip.y,
+                          zIndex: 50,
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <div style={{ padding: '6px 10px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 12, color: 'var(--text)', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', minWidth: '140px' }}>
+                          {weightTooltip.html}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 7, textAlign: 'center' }}>
                       {tickTss.map((ts, i) => (
