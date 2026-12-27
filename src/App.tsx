@@ -154,7 +154,10 @@ export default function App() {
               <button
                 key={t.id}
                 className={`tab-btn ${tab === t.id ? 'active' : ''}`}
-                onClick={() => setTab(t.id)}
+                onClick={() => {
+                  window.scrollTo(0, 0);
+                  setTab(t.id);
+                }}
               >
                 <Icon size={21} />
                 <span>{t.label}</span>
