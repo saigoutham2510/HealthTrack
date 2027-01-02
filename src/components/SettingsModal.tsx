@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Download, Upload, Bell, RotateCcw, Plus, Trash2, Calendar } from 'lucide-react';
 import type { AppState, AppTheme, DietPreference, HabitBlock, Sex } from '../types';
-import { defaultHabits, createInitialState } from '../data/seed';
+import { defaultHabits, createInitialState, activeTimeZone, dateKeyFor } from '../data/seed';
 import { formatMinutes, toDisplayWeight, fromDisplayWeight } from '../utils/analytics';
 import {
   exportCSVBundle,
@@ -242,14 +242,19 @@ export function SettingsModal({ state, updateState, onClose, fullPage = false }:
                   if (kg >= 25 && kg <= 350) {
                     updateState((p) => {
                       const onlySeed = p.weights.length === 0 || p.weights.every((w) => w.source === 'seed');
-                      const startIso = new Date(`${p.profile.startDate}T07:30:00`).toISOString();
+                      const todayKey = dateKeyFor(new Date(), activeTimeZone(p.profile));
+                      const todayIso = new Date().toISOString();
                       const nextWeights = onlySeed
-                        ? [{ id: 'seed-1', date: startIso, weightKg: kg, note: 'Starting weight', source: 'seed' as const }]
+                        ? [{ id: 'seed-1', date: todayIso, weightKg: kg, note: 'Starting weight', source: 'seed' as const }]
                         : p.weights.map((w) => (w.id === 'seed-1' ? { ...w, weightKg: kg } : w));
                       return {
                         ...p,
                         weights: nextWeights,
-                        profile: { ...p.profile, startingWeightKg: kg },
+                        profile: {
+                          ...p.profile,
+                          startingWeightKg: kg,
+                          startDate: onlySeed ? todayKey : p.profile.startDate,
+                        },
                       };
                     });
                   }
