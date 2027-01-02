@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, Download, Upload, Bell, RotateCcw, Plus, Trash2, Calendar } from 'lucide-react';
 import type { AppState, AppTheme, DietPreference, HabitBlock, Sex } from '../types';
 import { defaultHabits, createInitialState } from '../data/seed';
@@ -19,15 +19,40 @@ interface Props {
   fullPage?: boolean;
 }
 
+const fmt1 = (n: number) => Number(n.toFixed(1)).toString();
+
 export function SettingsModal({ state, updateState, onClose, fullPage = false }: Props) {
   const [msg, setMsg] = useState<string | null>(null);
   const [timeErrors, setTimeErrors] = useState<Record<string, string | null>>({});
+  const [ageDraft, setAgeDraft] = useState(String(state.profile.age));
+  const [heightDraft, setHeightDraft] = useState(String(state.profile.heightCm));
+  const [startWtDraft, setStartWtDraft] = useState(
+    fmt1(toDisplayWeight(state.profile.startingWeightKg, state.weightUnit))
+  );
+  const [targetWtDraft, setTargetWtDraft] = useState(
+    fmt1(toDisplayWeight(state.profile.targetWeightKg, state.weightUnit))
+  );
+  const [paceMinDraft, setPaceMinDraft] = useState(String(state.profile.paceMinKgPerWeek));
+  const [paceMaxDraft, setPaceMaxDraft] = useState(String(state.profile.paceMaxKgPerWeek));
   const [notifStatus, setNotifStatus] = useState<string>(
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
   const weightLabel = state.weightUnit === 'kg' ? 'kg' : 'lbs';
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const weightCsvRef = useRef<HTMLInputElement>(null);
+
+  // Re-format weight drafts when toggling KG <-> LBS
+  useEffect(() => {
+    setStartWtDraft(fmt1(toDisplayWeight(state.profile.startingWeightKg, state.weightUnit)));
+    setTargetWtDraft(fmt1(toDisplayWeight(state.profile.targetWeightKg, state.weightUnit)));
+  }, [state.weightUnit]);
+
+  const parseDraftNum = (raw: string): number | null => {
+    const cleaned = raw.trim().replace(',', '.');
+    if (!cleaned) return null;
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? n : null;
+  };
 
   const requestNotifs = async () => {
     if (typeof Notification === 'undefined') {
@@ -147,14 +172,21 @@ export function SettingsModal({ state, updateState, onClose, fullPage = false }:
             <label className="small muted">Age</label>
             <input
               className="input"
-              type="number"
-              value={state.profile.age}
-              onChange={(e) =>
-                updateState((p) => ({
-                  ...p,
-                  profile: { ...p.profile, age: Number(e.target.value) || 33 },
-                }))
-              }
+              type="text"
+              inputMode="numeric"
+              value={ageDraft}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setAgeDraft(raw);
+                const n = parseDraftNum(raw);
+                if (n !== null && n >= 13 && n <= 120) {
+                  updateState((p) => ({ ...p, profile: { ...p.profile, age: Math.round(n) } }));
+                }
+              }}
+              onBlur={() => {
+                const n = parseDraftNum(ageDraft);
+                if (n === null || n < 13 || n > 120) setAgeDraft(String(state.profile.age));
+              }}
             />
           </div>
           <div className="col">
@@ -177,52 +209,75 @@ export function SettingsModal({ state, updateState, onClose, fullPage = false }:
             <label className="small muted">Height (cm)</label>
             <input
               className="input"
-              type="number"
-              value={state.profile.heightCm}
-              onChange={(e) =>
-                updateState((p) => ({
-                  ...p,
-                  profile: { ...p.profile, heightCm: Number(e.target.value) || 173 },
-                }))
-              }
+              type="text"
+              inputMode="decimal"
+              value={heightDraft}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setHeightDraft(raw);
+                const n = parseDraftNum(raw);
+                if (n !== null && n >= 100 && n <= 250) {
+                  updateState((p) => ({ ...p, profile: { ...p.profile, heightCm: n } }));
+                }
+              }}
+              onBlur={() => {
+                const n = parseDraftNum(heightDraft);
+                if (n === null || n < 100 || n > 250) setHeightDraft(String(state.profile.heightCm));
+              }}
             />
           </div>
           <div className="col">
             <label className="small muted">Start Weight ({weightLabel})</label>
             <input
               className="input"
-              type="number"
-              step="0.1"
-              value={toDisplayWeight(state.profile.startingWeightKg, state.weightUnit)}
-              onChange={(e) =>
-                updateState((p) => ({
-                  ...p,
-                  profile: {
-                    ...p.profile,
-                    startingWeightKg:
-                      fromDisplayWeight(Number(e.target.value) || 0, state.weightUnit) || 99,
-                  },
-                }))
-              }
+              type="text"
+              inputMode="decimal"
+              value={startWtDraft}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setStartWtDraft(raw);
+                const n = parseDraftNum(raw);
+                if (n !== null) {
+                  const kg = fromDisplayWeight(n, state.weightUnit);
+                  if (kg >= 25 && kg <= 350) {
+                    updateState((p) => ({ ...p, profile: { ...p.profile, startingWeightKg: kg } }));
+                  }
+                }
+              }}
+              onBlur={() => {
+                const n = parseDraftNum(startWtDraft);
+                const kg = n !== null ? fromDisplayWeight(n, state.weightUnit) : 0;
+                if (n === null || kg < 25 || kg > 350) {
+                  setStartWtDraft(fmt1(toDisplayWeight(state.profile.startingWeightKg, state.weightUnit)));
+                }
+              }}
             />
           </div>
           <div className="col">
             <label className="small muted">Target Weight ({weightLabel})</label>
             <input
               className="input"
-              type="number"
-              step="0.1"
-              value={toDisplayWeight(state.profile.targetWeightKg, state.weightUnit)}
-              onChange={(e) =>
-                updateState((p) => ({
-                  ...p,
-                  profile: {
-                    ...p.profile,
-                    targetWeightKg:
-                      fromDisplayWeight(Number(e.target.value) || 0, state.weightUnit) || 75,
-                  },
-                }))
-              }
+              type="text"
+              inputMode="decimal"
+              value={targetWtDraft}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setTargetWtDraft(raw);
+                const n = parseDraftNum(raw);
+                if (n !== null) {
+                  const kg = fromDisplayWeight(n, state.weightUnit);
+                  if (kg >= 25 && kg <= 350) {
+                    updateState((p) => ({ ...p, profile: { ...p.profile, targetWeightKg: kg } }));
+                  }
+                }
+              }}
+              onBlur={() => {
+                const n = parseDraftNum(targetWtDraft);
+                const kg = n !== null ? fromDisplayWeight(n, state.weightUnit) : 0;
+                if (n === null || kg < 25 || kg > 350) {
+                  setTargetWtDraft(fmt1(toDisplayWeight(state.profile.targetWeightKg, state.weightUnit)));
+                }
+              }}
             />
           </div>
           <div className="col">
@@ -241,6 +296,63 @@ export function SettingsModal({ state, updateState, onClose, fullPage = false }:
               <option value="eggetarian">Eggetarian</option>
               <option value="vegetarian">Vegetarian</option>
             </select>
+          </div>
+          <div className="col">
+            <label className="small muted">Start Date</label>
+            <input
+              className="input"
+              type="date"
+              value={state.profile.startDate}
+              onChange={(e) => {
+                if (e.target.value) {
+                  updateState((p) => ({ ...p, profile: { ...p.profile, startDate: e.target.value } }));
+                }
+              }}
+            />
+          </div>
+          <div className="col">
+            <label className="small muted">Target Pace (kg/wk)</label>
+            <div className="row" style={{ gap: 6 }}>
+              <input
+                className="input"
+                type="text"
+                inputMode="decimal"
+                style={{ padding: '10px 8px', textAlign: 'center' }}
+                value={paceMinDraft}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setPaceMinDraft(raw);
+                  const n = parseDraftNum(raw);
+                  if (n !== null && n >= 0.1 && n <= 2.0) {
+                    updateState((p) => ({ ...p, profile: { ...p.profile, paceMinKgPerWeek: n } }));
+                  }
+                }}
+                onBlur={() => {
+                  const n = parseDraftNum(paceMinDraft);
+                  if (n === null || n < 0.1 || n > 2.0) setPaceMinDraft(String(state.profile.paceMinKgPerWeek));
+                }}
+              />
+              <span className="small muted">–</span>
+              <input
+                className="input"
+                type="text"
+                inputMode="decimal"
+                style={{ padding: '10px 8px', textAlign: 'center' }}
+                value={paceMaxDraft}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setPaceMaxDraft(raw);
+                  const n = parseDraftNum(raw);
+                  if (n !== null && n >= 0.2 && n <= 2.5) {
+                    updateState((p) => ({ ...p, profile: { ...p.profile, paceMaxKgPerWeek: n } }));
+                  }
+                }}
+                onBlur={() => {
+                  const n = parseDraftNum(paceMaxDraft);
+                  if (n === null || n < 0.2 || n > 2.5) setPaceMaxDraft(String(state.profile.paceMaxKgPerWeek));
+                }}
+              />
+            </div>
           </div>
         </div>
         <label className="row small">
