@@ -240,7 +240,18 @@ export function SettingsModal({ state, updateState, onClose, fullPage = false }:
                 if (n !== null) {
                   const kg = fromDisplayWeight(n, state.weightUnit);
                   if (kg >= 25 && kg <= 350) {
-                    updateState((p) => ({ ...p, profile: { ...p.profile, startingWeightKg: kg } }));
+                    updateState((p) => {
+                      const onlySeed = p.weights.length === 0 || p.weights.every((w) => w.source === 'seed');
+                      const startIso = new Date(`${p.profile.startDate}T07:30:00`).toISOString();
+                      const nextWeights = onlySeed
+                        ? [{ id: 'seed-1', date: startIso, weightKg: kg, note: 'Starting weight', source: 'seed' as const }]
+                        : p.weights.map((w) => (w.id === 'seed-1' ? { ...w, weightKg: kg } : w));
+                      return {
+                        ...p,
+                        weights: nextWeights,
+                        profile: { ...p.profile, startingWeightKg: kg },
+                      };
+                    });
                   }
                 }
               }}
@@ -304,8 +315,20 @@ export function SettingsModal({ state, updateState, onClose, fullPage = false }:
               type="date"
               value={state.profile.startDate}
               onChange={(e) => {
-                if (e.target.value) {
-                  updateState((p) => ({ ...p, profile: { ...p.profile, startDate: e.target.value } }));
+                const val = e.target.value;
+                if (val) {
+                  updateState((p) => {
+                    const startIso = new Date(`${val}T07:30:00`).toISOString();
+                    const onlySeed = p.weights.length === 0 || p.weights.every((w) => w.source === 'seed');
+                    const nextWeights = onlySeed
+                      ? [{ id: 'seed-1', date: startIso, weightKg: p.profile.startingWeightKg, note: 'Starting weight', source: 'seed' as const }]
+                      : p.weights.map((w) => (w.id === 'seed-1' ? { ...w, date: startIso } : w));
+                    return {
+                      ...p,
+                      weights: nextWeights,
+                      profile: { ...p.profile, startDate: val },
+                    };
+                  });
                 }
               }}
             />
